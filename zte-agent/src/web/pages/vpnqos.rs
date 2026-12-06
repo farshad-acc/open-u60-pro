@@ -11,9 +11,9 @@
 //! - The firmware's `ubus -v list` names no passthrough switches (its
 //!   `router_set_alg_switch` takes only `alg_sip_enable`) and no
 //!   `router_get_qos_switch` / `router_set_qos_switch` (it has
-//!   `router_get_qos` / `router_set_qos`), which the agent's routes call:
-//!   on this firmware these pages may only show the router's error (not
-//!   verified on the device; the app's too).
+//!   `router_get_qos` / `router_set_qos`). Those missing methods come back
+//!   as `supported: false` / `unsupported` rather than a 503. This page is
+//!   ALG passthrough, not a VPN client (WireGuard and Xray are separate).
 
 use maud::{html, Markup};
 use serde_json::{json, Map, Value};
@@ -48,6 +48,7 @@ pub fn vpn_page(pd: &PageData) -> Markup {
         form.rf method="post" action=(VPN_APPLY) {
             (pd.csrf())
             (once_field(&pd.once()))
+            p { "ALG / SIP passthrough. This is not a VPN client. WireGuard and V2Ray are configured separately." }
             (kit::section(Some("VPN Passthrough"), None, html! {
                 @for (name, label, key) in PASSTHROUGH { (switch(name, label, truthy(&d[key]), "it", "sr")) }
             }))
@@ -57,6 +58,9 @@ pub fn vpn_page(pd: &PageData) -> Markup {
 }
 
 pub fn qos_page(pd: &PageData) -> Markup {
+    if pd.reads.first().and_then(|read| read.as_ref().ok()).is_some_and(unsupported) {
+        return html! { p { "QoS is not supported on this firmware." } };
+    }
     let state = match pd.reads.first() {
         Some(Ok(d)) => Some(truthy(&d["qos_switch"])),
         _ => None,
@@ -67,6 +71,11 @@ pub fn qos_page(pd: &PageData) -> Markup {
         @if let Some(Err(e)) = pd.reads.first() { p.msg.err role="alert" { "Failed to load QoS: " (fmt::truncate(e, 120)) } }
         (kit::section(Some("Quality of Service"), None, kit::switch_row(&hidden, "Enable QoS", state, act("1"), act("0"))))
     }
+}
+
+fn unsupported(data: &Value) -> bool {
+    data.get("supported").and_then(Value::as_bool) == Some(false)
+        || data.get("reason").and_then(Value::as_str) == Some("unsupported")
 }
 
 /// The three switches (checkboxes: "1" when sent).

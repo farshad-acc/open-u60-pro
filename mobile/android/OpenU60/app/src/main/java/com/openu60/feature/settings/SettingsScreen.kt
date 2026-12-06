@@ -2,17 +2,20 @@ package com.openu60.feature.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.openu60.R
 import com.openu60.core.network.AuthState
+import com.openu60.ui.theme.AppFont
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,6 +27,7 @@ fun SettingsScreen(
     val gateway by viewModel.gateway.collectAsState()
     val pollInterval by viewModel.pollInterval.collectAsState()
     val darkMode by viewModel.darkMode.collectAsState()
+    val appFont by viewModel.appFont.collectAsState()
 
     Scaffold(
         topBar = {
@@ -138,6 +142,40 @@ fun SettingsScreen(
                             checked = darkMode ?: false,
                             onCheckedChange = viewModel::toggleDarkMode,
                         )
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(stringResource(R.string.settings_font), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_font_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    AppFont.entries.forEach { font ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = appFont == font.id,
+                                    onClick = { viewModel.selectFont(font.id) },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = appFont == font.id,
+                                onClick = { viewModel.selectFont(font.id) },
+                            )
+                            Column {
+                                Text(font.label, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    font.sample,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }

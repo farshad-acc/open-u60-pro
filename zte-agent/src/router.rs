@@ -193,10 +193,7 @@ pub fn router_firewall_dmz_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
 }
 
 pub fn router_firewall_upnp_get(_state: &AppState) -> (u16, Value) {
-    match ubus::call("zwrt_router.api", "router_get_upnp_switch", Some("{}")) {
-        Ok(data) => (200, json!({"ok": true, "data": data})),
-        Err(e) => (503, json!({"ok": false, "error": e})),
-    }
+    optional_ubus(ubus::call("zwrt_router.api", "router_get_upnp_switch", Some("{}")))
 }
 
 pub fn router_firewall_upnp_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
@@ -204,10 +201,11 @@ pub fn router_firewall_upnp_set(_state: &AppState, body: &[u8]) -> (u16, Value) 
         Ok(v) => v,
         Err(_) => return (400, json!({"ok": false, "error": "invalid JSON"})),
     };
-    match ubus::call("zwrt_router.api", "router_set_upnp_switch", Some(&parsed.to_string())) {
-        Ok(data) => (200, json!({"ok": true, "data": data})),
-        Err(e) => (503, json!({"ok": false, "error": e})),
-    }
+    optional_ubus(ubus::call(
+        "zwrt_router.api",
+        "router_set_upnp_switch",
+        Some(&parsed.to_string()),
+    ))
 }
 
 pub fn router_firewall_port_forward_get(_state: &AppState) -> (u16, Value) {
@@ -295,10 +293,7 @@ pub fn router_vpn_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
 }
 
 pub fn router_qos_get(_state: &AppState) -> (u16, Value) {
-    match ubus::call("zwrt_router.api", "router_get_qos_switch", Some("{}")) {
-        Ok(data) => (200, json!({"ok": true, "data": data})),
-        Err(e) => (503, json!({"ok": false, "error": e})),
-    }
+    optional_ubus(ubus::call("zwrt_router.api", "router_get_qos_switch", Some("{}")))
 }
 
 pub fn router_qos_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
@@ -306,10 +301,29 @@ pub fn router_qos_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
         Ok(v) => v,
         Err(_) => return (400, json!({"ok": false, "error": "invalid JSON"})),
     };
-    match ubus::call("zwrt_router.api", "router_set_qos_switch", Some(&parsed.to_string())) {
+    optional_ubus(ubus::call(
+        "zwrt_router.api",
+        "router_set_qos_switch",
+        Some(&parsed.to_string()),
+    ))
+}
+
+/// Firmware builds that never shipped UPnP or QoS ubus methods answer
+/// "Method not found". That is a missing feature, not an agent failure.
+fn optional_ubus(result: Result<Value, String>) -> (u16, Value) {
+    match result {
         Ok(data) => (200, json!({"ok": true, "data": data})),
-        Err(e) => (503, json!({"ok": false, "error": e})),
+        Err(error) if ubus_method_missing(&error) => (
+            200,
+            json!({"ok": true, "data": {"supported": false, "reason": "unsupported"}}),
+        ),
+        Err(error) => (503, json!({"ok": false, "error": error})),
     }
+}
+
+fn ubus_method_missing(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    lower.contains("method not found")
 }
 
 pub fn router_domain_filter_get(_state: &AppState) -> (u16, Value) {
@@ -583,5 +597,19 @@ mod console_routing_tests {
             &json!({"rule_list":rules}),
             &json!("0")
         ));
+    }
+
+    #[test]
+    fn missing_upnp_and_qos_methods_are_unsupported() {
+        let (status, body) = optional_ubus(Err(
+            "ubus call zwrt_router.api router_get_qos_switch failed: Method not found".into(),
+        ));
+        assert_eq!(status, 200);
+        assert_eq!(body["ok"], json!(true));
+        assert_eq!(body["data"]["supported"], json!(false));
+        assert_eq!(body["data"]["reason"], json!("unsupported"));
+        let (status, body) = optional_ubus(Err("ubus call timed out after 14s".into()));
+        assert_eq!(status, 503);
+        assert_eq!(body["ok"], json!(false));
     }
 }

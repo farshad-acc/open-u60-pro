@@ -59,6 +59,11 @@ class AuthManager @Inject constructor(
         get() = prefs.getBoolean("dark_mode", true)
         set(value) = prefs.edit().putBoolean("dark_mode", value).apply()
 
+    /** Font id: vazirmatn (default), sahel, or system. */
+    var appFont: String
+        get() = prefs.getString("app_font", "vazirmatn") ?: "vazirmatn"
+        set(value) = prefs.edit().putString("app_font", value).apply()
+
     fun detectGateway(): String {
         try {
             @Suppress("DEPRECATION")

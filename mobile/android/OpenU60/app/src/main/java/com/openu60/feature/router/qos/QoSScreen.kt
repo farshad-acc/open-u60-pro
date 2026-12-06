@@ -78,7 +78,11 @@ fun QoSScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggle(it) })
+                        if (state.config.supported) {
+                            Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggle(it) })
+                        } else {
+                            Text("Not supported on this firmware", style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }

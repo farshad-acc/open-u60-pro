@@ -32,6 +32,8 @@ fun RouterSettingsListScreen(
     onNavigateToDNS: () -> Unit,
     onNavigateToFirewall: () -> Unit,
     onNavigateToTelemetryBlocker: () -> Unit,
+    onNavigateToWireGuard: () -> Unit,
+    onNavigateToXray: () -> Unit,
     onNavigateToVPNPassthrough: () -> Unit,
     onNavigateToQoS: () -> Unit,
     onNavigateToDeviceControl: () -> Unit,
@@ -77,7 +79,13 @@ fun RouterSettingsListScreen(
             SectionHeader("Security")
             SettingsItem(Icons.Default.Shield, "Firewall", onClick = onNavigateToFirewall)
             SettingsItem(Icons.Default.VisibilityOff, "Telemetry Blocker", onClick = onNavigateToTelemetryBlocker)
-            SettingsItem(Icons.Default.VpnKey, "VPN Passthrough", onClick = onNavigateToVPNPassthrough)
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SectionHeader("VPN")
+            SettingsItem(Icons.Default.VpnLock, "WireGuard", onClick = onNavigateToWireGuard)
+            SettingsItem(Icons.Default.Security, "V2Ray / Xray", onClick = onNavigateToXray)
+            SettingsItem(Icons.Default.VpnKey, "ALG Passthrough", onClick = onNavigateToVPNPassthrough)
 
             Spacer(modifier = Modifier.height(8.dp))
 

@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
@@ -13,7 +13,7 @@ use std::process::Command;
 use std::str::FromStr;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,15 @@ const NAT_CHAIN: &str = "OPENU60_WG_NAT";
 const MAX_CONFIG_BYTES: usize = 64 * 1024;
 const MAX_PEERS: usize = 16;
 const MAX_ALLOWED_IPS: usize = 64;
+const RUNTIME_PATH: &str = "/data/local/tmp/wireguard_runtime.json";
+const RUNTIME_TEMP_PATH: &str = "/data/local/tmp/wireguard_runtime.json.tmp";
+const WG_DNS_PATH: &str = "/tmp/dnsmasq.d/wireguard-dns.conf";
+const DOH_DNS_PATH: &str = "/tmp/dnsmasq.d/doh.conf";
+const RETRY_MIN: Duration = Duration::from_secs(2);
+const RETRY_MAX: Duration = Duration::from_secs(60);
+/// RFC1918 blocks a broad AllowedIP can swallow. Carrier DNS on this
+/// firmware lives in 10.0.0.0/8 (10.255.255.254, 10.10.10.10).
+const PRIVATE_V4: [&str; 3] = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
 
 /// Create, inspect and remove an unconfigured interface through the same
 /// generic-netlink backend used in production. Existing interfaces are never
@@ -210,10 +219,28 @@ struct State {
     config: Config,
     active: bool,
     last_error: Option<String>,
+    dns_applied: bool,
+    dns_note: Option<String>,
+    endpoints: HashMap<String, SocketAddr>,
+    carrier_dns: Vec<IpAddr>,
+    exceptions: Vec<IpNet>,
+}
+
+struct ApplyOutcome {
+    dns_applied: bool,
+    dns_note: Option<String>,
+    exceptions: Vec<IpNet>,
+}
+
+struct ApplyFailure {
+    message: String,
+    torn_down: bool,
 }
 
 pub struct WireGuardManager {
     state: Mutex<State>,
+    /// One apply at a time. The WAN retry thread and an import share it.
+    apply_lock: Mutex<()>,
 }
 
 impl WireGuardManager {
@@ -226,24 +253,71 @@ impl WireGuardManager {
         } else {
             (Config::default(), None)
         };
+        let (endpoints, carrier_dns) = load_runtime();
         Self {
             state: Mutex::new(State {
                 config,
                 active: false,
                 last_error,
+                dns_applied: false,
+                dns_note: None,
+                endpoints,
+                carrier_dns,
+                exceptions: Vec::new(),
             }),
+            apply_lock: Mutex::new(()),
         }
     }
 
     /// Apply the saved state at startup and rebuild it after a WAN event so
     /// endpoint DNS and the carrier route cannot remain tied to an old bearer.
+    /// A failed apply retries with backoff instead of waiting for another WAN
+    /// event: carrier DNS is unreachable while the tunnel routes are up, so
+    /// the next reconnect often never arrives.
     pub fn start(self: &Arc<Self>, wan_events: mpsc::Receiver<Value>) {
         let manager = Arc::clone(self);
         crate::system::spawn_named("wireguard", move || {
-            manager.reconcile("startup");
-            for event in wan_events {
-                if manager.enabled() && wan_connected(&event) {
-                    manager.reconcile("WAN reconnect");
+            let mut pending = manager.reconcile("startup").is_err() && manager.enabled();
+            let mut delay = RETRY_MIN;
+            loop {
+                let received = if pending {
+                    match wan_events.recv_timeout(delay) {
+                        Ok(event) => Some(event),
+                        Err(mpsc::RecvTimeoutError::Timeout) => None,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                } else {
+                    match wan_events.recv() {
+                        Ok(event) => Some(event),
+                        Err(_) => break,
+                    }
+                };
+                let run = match &received {
+                    Some(event) if !wan_connected(event) => {
+                        pending = false;
+                        delay = RETRY_MIN;
+                        false
+                    }
+                    Some(_) => manager.enabled(),
+                    None => pending && manager.enabled(),
+                };
+                if !run {
+                    continue;
+                }
+                let reason = if received.is_some() {
+                    "WAN reconnect"
+                } else {
+                    "WAN reconnect retry"
+                };
+                match manager.reconcile(reason) {
+                    Ok(()) => {
+                        pending = false;
+                        delay = RETRY_MIN;
+                    }
+                    Err(_) => {
+                        pending = manager.enabled();
+                        delay = next_backoff(delay);
+                    }
                 }
             }
         });
@@ -257,27 +331,26 @@ impl WireGuardManager {
             .enabled
     }
 
-    fn reconcile(&self, reason: &str) {
+    fn reconcile(&self, reason: &str) -> Result<(), String> {
         let config = self
             .state
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
             .config
             .clone();
-        let result = apply(&config);
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        match result {
+        match self.apply_with_cache(&config) {
             Ok(()) => {
+                let mut state = self
+                    .state
+                    .lock()
+                    .unwrap_or_else(|poison| poison.into_inner());
                 state.active = config.enabled;
                 state.last_error = None;
+                Ok(())
             }
             Err(error) => {
-                state.active = false;
-                state.last_error = Some(error.clone());
                 eprintln!("[wireguard] {reason} apply failed: {error}");
+                Err(error)
             }
         }
     }
@@ -291,13 +364,13 @@ impl WireGuardManager {
             .config
             .clone();
 
-        if let Err(error) = apply(&next) {
-            let rollback = apply(&previous).err();
+        if let Err(error) = self.apply_with_cache(&next) {
+            let rollback = self.apply_with_cache(&previous).err();
             self.record_failure(&previous, &error, rollback.as_deref());
             return Err(UpdateError::Apply(with_rollback(error, rollback)));
         }
         if let Err(error) = next.save(Path::new(CONFIG_PATH), Path::new(CONFIG_TEMP_PATH)) {
-            let rollback = apply(&previous).err();
+            let rollback = self.apply_with_cache(&previous).err();
             self.record_failure(&previous, &error, rollback.as_deref());
             return Err(UpdateError::Apply(with_rollback(error, rollback)));
         }
@@ -340,15 +413,69 @@ impl WireGuardManager {
         });
     }
 
-    fn status(&self) -> Value {
-        let (config, remembered_active, last_error) = {
+    fn apply_with_cache(&self, config: &Config) -> Result<(), String> {
+        let _apply = self
+            .apply_lock
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        let (mut endpoints, mut carrier_dns, previous) = {
             let state = self
                 .state
                 .lock()
                 .unwrap_or_else(|poison| poison.into_inner());
-            (state.config.clone(), state.active, state.last_error.clone())
+            (
+                state.endpoints.clone(),
+                state.carrier_dns.clone(),
+                state.exceptions.clone(),
+            )
         };
-        public_status(&config, remembered_active, last_error)
+        let result = apply_tunnel(config, &mut endpoints, &mut carrier_dns, &previous);
+        {
+            let mut state = self
+                .state
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            state.endpoints = endpoints.clone();
+            state.carrier_dns = carrier_dns.clone();
+            match &result {
+                Ok(outcome) => {
+                    state.dns_applied = outcome.dns_applied;
+                    state.dns_note = outcome.dns_note.clone();
+                    state.exceptions = outcome.exceptions.clone();
+                    if !config.enabled {
+                        state.active = false;
+                    }
+                }
+                Err(failure) if failure.torn_down => {
+                    state.dns_applied = false;
+                    state.dns_note = None;
+                    state.exceptions.clear();
+                    state.active = false;
+                    state.last_error = Some(failure.message.clone());
+                }
+                Err(failure) => {
+                    state.last_error = Some(failure.message.clone());
+                }
+            }
+        }
+        persist_runtime(&endpoints, &carrier_dns);
+        result.map(|_| ()).map_err(|failure| failure.message)
+    }
+
+    fn status(&self) -> Value {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        public_status(
+            &state.config,
+            state.active,
+            state.last_error.clone(),
+            state.dns_applied,
+            state.dns_note.clone(),
+            &state.exceptions,
+            &state.endpoints,
+        )
     }
 }
 
@@ -628,13 +755,137 @@ fn resolve_endpoint(endpoint: &str) -> Result<SocketAddr, String> {
         .ok_or_else(|| format!("WireGuard endpoint {endpoint} returned no address"))
 }
 
-fn apply(config: &Config) -> Result<(), String> {
-    clear_owned_state()?;
-    if !config.enabled {
-        return Ok(());
-    }
-    config.validate()?;
+fn resolve_with_cache(
+    endpoint: &str,
+    cache: &mut HashMap<String, SocketAddr>,
+) -> Result<SocketAddr, String> {
+    resolve_with(endpoint, cache, resolve_endpoint)
+}
 
+fn resolve_with<F>(
+    endpoint: &str,
+    cache: &mut HashMap<String, SocketAddr>,
+    resolve: F,
+) -> Result<SocketAddr, String>
+where
+    F: FnOnce(&str) -> Result<SocketAddr, String>,
+{
+    match resolve(endpoint) {
+        Ok(address) => {
+            cache.insert(endpoint.to_string(), address);
+            Ok(address)
+        }
+        Err(error) => match cache.get(endpoint).copied() {
+            Some(cached) => {
+                eprintln!("[wireguard] resolve {endpoint} failed ({error}); using cached {cached}");
+                Ok(cached)
+            }
+            None => Err(error),
+        },
+    }
+}
+
+fn next_backoff(current: Duration) -> Duration {
+    current.saturating_mul(2).clamp(RETRY_MIN, RETRY_MAX)
+}
+
+/// Resolve every endpoint before `clear_owned_state`. A failed lookup keeps
+/// the running tunnel and the last good address for the retry.
+fn apply_tunnel(
+    config: &Config,
+    endpoints: &mut HashMap<String, SocketAddr>,
+    carrier_dns: &mut Vec<IpAddr>,
+    previous: &[IpNet],
+) -> Result<ApplyOutcome, ApplyFailure> {
+    if !config.enabled {
+        clear_owned_state().map_err(|message| ApplyFailure {
+            message,
+            torn_down: true,
+        })?;
+        delete_routes(previous);
+        remove_dns_snippet_best_effort();
+        return Ok(ApplyOutcome {
+            dns_applied: false,
+            dns_note: None,
+            exceptions: Vec::new(),
+        });
+    }
+    config.validate().map_err(|message| ApplyFailure {
+        message,
+        torn_down: false,
+    })?;
+    let mut resolved = Vec::with_capacity(config.peers.len());
+    for peer in &config.peers {
+        resolved.push(
+            resolve_with_cache(&peer.endpoint, endpoints).map_err(|message| ApplyFailure {
+                message,
+                torn_down: false,
+            })?,
+        );
+    }
+    observe_carrier_dns(carrier_dns);
+    let lan = read_lan_prefix();
+    let plan = bypass_plan(config, carrier_dns, lan);
+    let wan = read_wan_path();
+    if !plan.wan.is_empty() && wan.is_none() {
+        return Err(ApplyFailure {
+            message: "WAN gateway is not known yet; carrier DNS would be unreachable through the tunnel. Try again".into(),
+            torn_down: false,
+        });
+    }
+    clear_owned_state().map_err(|message| ApplyFailure {
+        message,
+        torn_down: true,
+    })?;
+    delete_routes(previous);
+    if let Err(error) = bring_up(config, &resolved) {
+        let _ = clear_owned_state();
+        delete_routes(previous);
+        return Err(ApplyFailure {
+            message: error,
+            torn_down: true,
+        });
+    }
+    let mut installed = Vec::new();
+    if let Err(error) = install_bypass(&plan, wan.as_ref(), &mut installed) {
+        let _ = clear_owned_state();
+        delete_routes(&installed);
+        return Err(ApplyFailure {
+            message: error,
+            torn_down: true,
+        });
+    }
+    match apply_dns_snippet(&config.dns) {
+        Ok(DnsApply::Applied) => Ok(ApplyOutcome {
+            dns_applied: true,
+            dns_note: None,
+            exceptions: installed,
+        }),
+        Ok(DnsApply::Skipped) => Ok(ApplyOutcome {
+            dns_applied: false,
+            dns_note: None,
+            exceptions: installed,
+        }),
+        Ok(DnsApply::Blocked(note)) => Ok(ApplyOutcome {
+            dns_applied: false,
+            dns_note: Some(note),
+            exceptions: installed,
+        }),
+        Err(error) => {
+            // The tunnel and the carrier-DNS exceptions are already in place,
+            // so LAN clients can still resolve. Flapping the tunnel to retry
+            // a dnsmasq reload would drop that path.
+            eprintln!("[wireguard] DNS apply failed: {error}");
+            Ok(ApplyOutcome {
+                dns_applied: false,
+                dns_note: Some(error),
+                exceptions: installed,
+            })
+        }
+    }
+}
+
+fn bring_up(config: &Config, resolved: &[SocketAddr]) -> Result<(), String> {
     let interface = InterfaceName::from_str(INTERFACE)
         .map_err(|error| format!("invalid WireGuard interface name: {error}"))?;
     let private = parse_key(&config.private_key, "interface private key")?;
@@ -646,9 +897,7 @@ fn apply(config: &Config) -> Result<(), String> {
     let lan_address = crate::ubus::uci_get("network.lan.ipaddr")
         .ok()
         .and_then(|value| value.parse::<IpAddr>().ok());
-    let mut resolved = Vec::with_capacity(config.peers.len());
-    for peer in &config.peers {
-        let endpoint = resolve_endpoint(&peer.endpoint)?;
+    for (peer, endpoint) in config.peers.iter().zip(resolved.iter().copied()) {
         let public = parse_key(&peer.public_key, &format!("{} public key", peer.name))?;
         let mut builder = PeerConfigBuilder::new(&public)
             .set_endpoint(endpoint)
@@ -678,19 +927,414 @@ fn apply(config: &Config) -> Result<(), String> {
             builder = builder.add_allowed_ip(network.network(), network.prefix_len());
         }
         update = update.add_peer(builder);
-        resolved.push(endpoint);
     }
+    update
+        .apply(&interface, BACKEND)
+        .map_err(|error| format!("configure kernel WireGuard interface: {error}"))?;
+    configure_interface(config)
+}
 
-    if let Err(error) = update.apply(&interface, BACKEND) {
-        let _ = clear_owned_state();
-        return Err(format!("configure kernel WireGuard interface: {error}"));
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WanPath {
+    gateway: Option<String>,
+    device: Option<String>,
+}
+
+struct BypassPlan {
+    wan: Vec<IpNet>,
+    lan: Vec<IpNet>,
+}
+
+enum DnsApply {
+    Applied,
+    Skipped,
+    Blocked(String),
+}
+
+fn bypass_plan(config: &Config, carrier_dns: &[IpAddr], lan: Option<IpNet>) -> BypassPlan {
+    let mut wan = Vec::new();
+    for address in carrier_dns {
+        if address.is_loopback() || address.is_unspecified() {
+            continue;
+        }
+        let host = IpNet::from(*address);
+        if allowed_contains(config, host) {
+            wan.push(host);
+        }
     }
-    let result = configure_interface(config);
-    if let Err(error) = result {
-        let _ = clear_owned_state();
-        return Err(error);
+    for block in PRIVATE_V4 {
+        let Ok(block) = block.parse::<IpNet>() else {
+            continue;
+        };
+        if allowed_strictly_covers(config, block) && !tunnel_needs(config, block) {
+            wan.push(block);
+        }
+    }
+    wan = dedup_broader(wan);
+    let mut lan_routes = Vec::new();
+    if let Some(lan) = lan {
+        let swallowed = wan.iter().any(|net| *net != lan && net.contains(&lan))
+            || allowed_strictly_covers(config, lan);
+        if swallowed {
+            lan_routes.push(lan);
+        }
+    }
+    BypassPlan {
+        wan,
+        lan: lan_routes,
+    }
+}
+
+fn allowed_contains(config: &Config, network: IpNet) -> bool {
+    allowed_networks(config).any(|route| route.contains(&network))
+}
+
+fn allowed_strictly_covers(config: &Config, network: IpNet) -> bool {
+    allowed_networks(config)
+        .any(|route| route.prefix_len() < network.prefix_len() && route.contains(&network))
+}
+
+fn allowed_networks(config: &Config) -> impl Iterator<Item = IpNet> + '_ {
+    config.peers.iter().flat_map(|peer| {
+        peer.allowed_ips
+            .iter()
+            .filter_map(|route| parse_network(route, "AllowedIPs").ok())
+    })
+}
+
+/// A private block stays inside the tunnel when the profile needs an address
+/// in it (the DNS= server, or a narrower AllowedIP). The interface address is
+/// a connected /32 and does not by itself keep the whole block.
+fn tunnel_needs(config: &Config, block: IpNet) -> bool {
+    let dns_inside = config.dns.iter().any(|server| {
+        server
+            .parse::<IpAddr>()
+            .is_ok_and(|address| block.contains(&address))
+    });
+    if dns_inside {
+        return true;
+    }
+    allowed_networks(config).any(|route| route != block && block.contains(&route))
+}
+
+fn dedup_broader(mut networks: Vec<IpNet>) -> Vec<IpNet> {
+    networks.sort_by_key(|network| network.prefix_len());
+    let mut kept = Vec::new();
+    for network in networks {
+        if kept
+            .iter()
+            .any(|broader: &IpNet| broader.contains(&network))
+        {
+            continue;
+        }
+        kept.push(network);
+    }
+    kept
+}
+
+fn nameservers_in(text: &str) -> Vec<IpAddr> {
+    let mut found = Vec::new();
+    for line in text.lines() {
+        let Some(rest) = line.trim().strip_prefix("nameserver") else {
+            continue;
+        };
+        push_ip_words(&mut found, rest);
+    }
+    found
+}
+
+fn push_ip_words(found: &mut Vec<IpAddr>, text: &str) {
+    for word in text.split(|c: char| c.is_whitespace() || c == ',') {
+        let Ok(address) = word.parse::<IpAddr>() else {
+            continue;
+        };
+        if address.is_loopback() || address.is_unspecified() || found.contains(&address) {
+            continue;
+        }
+        found.push(address);
+    }
+}
+
+fn observe_carrier_dns(cache: &mut Vec<IpAddr>) {
+    for path in [
+        "/etc/resolv.conf",
+        "/tmp/resolv.conf.auto",
+        "/tmp/resolv.conf.d/resolv.conf.auto",
+        "/var/resolv.conf.auto",
+    ] {
+        if let Ok(text) = fs::read_to_string(path) {
+            for address in nameservers_in(&text) {
+                if !cache.contains(&address) {
+                    cache.push(address);
+                }
+            }
+        }
+    }
+    if let Ok(value) = crate::ubus::uci_get("network.wan.dns") {
+        push_ip_words(cache, &value);
+    }
+}
+
+fn read_wan_path() -> Option<WanPath> {
+    let output = Command::new("ip")
+        .args(["route", "show", "default"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_default_route(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn parse_default_route(text: &str) -> Option<WanPath> {
+    for line in text.lines() {
+        let line = line.trim();
+        if !line.starts_with("default") {
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let mut gateway = None;
+        let mut device = None;
+        let mut index = 0;
+        while index < parts.len() {
+            match parts[index] {
+                "via" if index + 1 < parts.len() => {
+                    gateway = Some(parts[index + 1].to_string());
+                    index += 2;
+                }
+                "dev" if index + 1 < parts.len() => {
+                    device = Some(parts[index + 1].to_string());
+                    index += 2;
+                }
+                _ => index += 1,
+            }
+        }
+        if device.as_deref() == Some(INTERFACE) {
+            continue;
+        }
+        if gateway.is_some() || device.is_some() {
+            return Some(WanPath { gateway, device });
+        }
+    }
+    None
+}
+
+fn read_lan_prefix() -> Option<IpNet> {
+    let address = crate::ubus::uci_get("network.lan.ipaddr").ok()?;
+    let mask = crate::ubus::uci_get("network.lan.netmask").ok()?;
+    let address: IpAddr = address.parse().ok()?;
+    let mask: IpAddr = mask.parse().ok()?;
+    IpNet::with_netmask(address, mask)
+        .ok()
+        .map(|network| network.trunc())
+}
+
+fn install_bypass(
+    plan: &BypassPlan,
+    wan: Option<&WanPath>,
+    installed: &mut Vec<IpNet>,
+) -> Result<(), String> {
+    for prefix in &plan.lan {
+        let dest = prefix.to_string();
+        run_required(
+            "ip",
+            &[
+                "route",
+                "replace",
+                &dest,
+                "dev",
+                LAN_INTERFACE,
+                "metric",
+                "10",
+            ],
+        )?;
+        installed.push(*prefix);
+    }
+    if plan.wan.is_empty() {
+        return Ok(());
+    }
+    let wan = wan.ok_or_else(|| {
+        "WAN gateway is not known yet; carrier DNS would be unreachable through the tunnel. Try again"
+            .to_string()
+    })?;
+    if wan.gateway.is_none() && wan.device.is_none() {
+        return Err(
+            "WAN gateway is not known yet; carrier DNS would be unreachable through the tunnel. Try again"
+                .into(),
+        );
+    }
+    for prefix in &plan.wan {
+        let dest = prefix.to_string();
+        let mut args = vec!["route".to_string(), "replace".to_string(), dest];
+        if let Some(gateway) = &wan.gateway {
+            args.push("via".into());
+            args.push(gateway.clone());
+        }
+        if let Some(device) = &wan.device {
+            args.push("dev".into());
+            args.push(device.clone());
+        }
+        args.push("metric".into());
+        args.push("10".into());
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        run_required("ip", &refs)?;
+        installed.push(*prefix);
     }
     Ok(())
+}
+
+fn delete_routes(prefixes: &[IpNet]) {
+    for prefix in prefixes {
+        let dest = prefix.to_string();
+        let _ = Command::new("ip").args(["route", "del", &dest]).output();
+    }
+}
+
+fn valid_dns_server(value: &str) -> bool {
+    let value = value.trim();
+    !value.is_empty()
+        && value.len() <= 253
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | ':' | '-' | '%'))
+}
+
+fn dnsmasq_server(server: &str) -> String {
+    if server.contains(':') && !server.starts_with('[') {
+        format!("[{server}]")
+    } else {
+        server.to_string()
+    }
+}
+
+fn dnsmasq_snippet(servers: &[String]) -> String {
+    let mut body = String::from("# managed by zte-agent wireguard\n");
+    for server in servers {
+        body.push_str("server=");
+        body.push_str(&dnsmasq_server(server.trim()));
+        body.push('\n');
+    }
+    body.push_str("no-resolv\n");
+    body
+}
+
+fn apply_dns_snippet(dns: &[String]) -> Result<DnsApply, String> {
+    if dns.is_empty() {
+        remove_dns_snippet_best_effort();
+        return Ok(DnsApply::Skipped);
+    }
+    if Path::new(DOH_DNS_PATH).exists() {
+        return Ok(DnsApply::Blocked(
+            "encrypted DNS is already managing dnsmasq; WireGuard DNS= was left unchanged".into(),
+        ));
+    }
+    for server in dns {
+        if !valid_dns_server(server) {
+            return Err(format!("DNS server {server} is not a plain address"));
+        }
+    }
+    if let Some(parent) = Path::new(WG_DNS_PATH).parent() {
+        fs::create_dir_all(parent).map_err(|error| format!("create dnsmasq.d: {error}"))?;
+    }
+    fs::write(WG_DNS_PATH, dnsmasq_snippet(dns))
+        .map_err(|error| format!("write WireGuard DNS: {error}"))?;
+    reload_dnsmasq()?;
+    Ok(DnsApply::Applied)
+}
+
+fn remove_dns_snippet_best_effort() {
+    match fs::remove_file(WG_DNS_PATH) {
+        Ok(()) => {
+            if let Err(error) = reload_dnsmasq() {
+                eprintln!("[wireguard] DNS snippet removed but reload failed: {error}");
+            }
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => eprintln!("[wireguard] remove WireGuard DNS: {error}"),
+    }
+}
+
+fn reload_dnsmasq() -> Result<(), String> {
+    let reload = Command::new("/etc/init.d/dnsmasq").arg("reload").output();
+    if reload
+        .as_ref()
+        .ok()
+        .is_some_and(|output| output.status.success())
+    {
+        return Ok(());
+    }
+    let restart = Command::new("/etc/init.d/dnsmasq")
+        .arg("restart")
+        .output()
+        .map_err(|error| format!("reload DNS: {error}"))?;
+    if restart.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "reload DNS failed: {}",
+            String::from_utf8_lossy(&restart.stderr).trim()
+        ))
+    }
+}
+
+fn load_runtime() -> (HashMap<String, SocketAddr>, Vec<IpAddr>) {
+    let Ok(text) = fs::read_to_string(RUNTIME_PATH) else {
+        return (HashMap::new(), Vec::new());
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return (HashMap::new(), Vec::new());
+    };
+    let mut endpoints = HashMap::new();
+    if let Some(map) = value.get("endpoints").and_then(Value::as_object) {
+        for (endpoint, address) in map {
+            if let Some(address) = address.as_str().and_then(|text| text.parse().ok()) {
+                endpoints.insert(endpoint.clone(), address);
+            }
+        }
+    }
+    let mut carrier_dns = Vec::new();
+    if let Some(list) = value.get("carrier_dns").and_then(Value::as_array) {
+        for item in list {
+            if let Some(address) = item.as_str().and_then(|text| text.parse::<IpAddr>().ok()) {
+                push_ip_words(&mut carrier_dns, &address.to_string());
+            }
+        }
+    }
+    (endpoints, carrier_dns)
+}
+
+fn persist_runtime(endpoints: &HashMap<String, SocketAddr>, carrier_dns: &[IpAddr]) {
+    let mut endpoint_map = serde_json::Map::new();
+    for (endpoint, address) in endpoints {
+        endpoint_map.insert(endpoint.clone(), Value::String(address.to_string()));
+    }
+    let body = serde_json::json!({
+        "endpoints": endpoint_map,
+        "carrier_dns": carrier_dns.iter().map(ToString::to_string).collect::<Vec<_>>(),
+    });
+    if let Err(error) = write_private(RUNTIME_TEMP_PATH, RUNTIME_PATH, body.to_string().as_bytes())
+    {
+        eprintln!("[wireguard] could not save endpoint cache: {error}");
+    }
+}
+
+fn write_private(temp_path: &str, path: &str, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = Path::new(path).parent() {
+        fs::create_dir_all(parent).map_err(|error| format!("create {parent:?}: {error}"))?;
+    }
+    let mut file = OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(temp_path)
+        .map_err(|error| format!("open {temp_path}: {error}"))?;
+    file.set_permissions(fs::Permissions::from_mode(0o600))
+        .map_err(|error| format!("protect {temp_path}: {error}"))?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|error| format!("write {temp_path}: {error}"))?;
+    fs::rename(temp_path, path).map_err(|error| format!("commit {path}: {error}"))
 }
 
 fn configure_interface(config: &Config) -> Result<(), String> {
@@ -870,7 +1514,15 @@ fn run_required(program: &str, args: &[&str]) -> Result<(), String> {
     }
 }
 
-fn public_status(config: &Config, remembered_active: bool, last_error: Option<String>) -> Value {
+fn public_status(
+    config: &Config,
+    remembered_active: bool,
+    last_error: Option<String>,
+    dns_applied: bool,
+    dns_note: Option<String>,
+    exceptions: &[IpNet],
+    endpoints: &HashMap<String, SocketAddr>,
+) -> Value {
     let interface = InterfaceName::from_str(INTERFACE).ok();
     let device = interface.and_then(|name| Device::get(&name, BACKEND).ok());
     let runtime_peers = device
@@ -896,6 +1548,7 @@ fn public_status(config: &Config, remembered_active: bool, last_error: Option<St
                 "public_key": peer.public_key,
                 "preshared_key_configured": peer.preshared_key.is_some(),
                 "endpoint": peer.endpoint,
+                "resolved_endpoint": endpoints.get(&peer.endpoint).map(ToString::to_string),
                 "allowed_ips": peer.allowed_ips,
                 "persistent_keepalive": peer.persistent_keepalive,
                 "last_handshake_at": runtime.and_then(|peer| peer.stats.last_handshake_time).and_then(system_time_secs),
@@ -914,7 +1567,9 @@ fn public_status(config: &Config, remembered_active: bool, last_error: Option<St
         "public_key": public_key,
         "addresses": config.addresses,
         "dns": config.dns,
-        "dns_applied": false,
+        "dns_applied": dns_applied,
+        "dns_note": dns_note,
+        "carrier_dns_bypassed": exceptions.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "mtu": config.mtu,
         "listen_port": device.as_ref().and_then(|device| device.listen_port).or(config.listen_port),
         "peers": peers,
@@ -992,12 +1647,126 @@ mod tests {
     fn public_status_never_contains_private_or_preshared_key() {
         let mut config = parse_ini(&valid_config("10.8.0.0/24")).unwrap();
         config.peers[0].preshared_key = Some(PRIVATE.to_string());
-        let body = public_status(&config, false, None).to_string();
+        let body =
+            public_status(&config, false, None, false, None, &[], &HashMap::new()).to_string();
         assert!(!body.contains(PRIVATE), "secret leaked in status: {body}");
     }
 
     #[test]
     fn wan_event_recognizes_disconnect() {
         assert!(!wan_connected(&json!({"status": "disconnected"})));
+    }
+
+    #[test]
+    fn cached_endpoint_is_reused_when_resolve_fails() {
+        let mut cache = HashMap::new();
+        let endpoint = "vpn.example.com:51820";
+        let address: SocketAddr = "203.0.113.10:51820".parse().unwrap();
+        let resolved = resolve_with(endpoint, &mut cache, |_| Ok(address)).unwrap();
+        assert_eq!(resolved, address);
+        let again = resolve_with(endpoint, &mut cache, |_| {
+            Err("resolve WireGuard endpoint vpn.example.com:51820: Try again".into())
+        })
+        .unwrap();
+        assert_eq!(again, address);
+        let missing = resolve_with("other.example:51820", &mut HashMap::new(), |_| {
+            Err("resolve WireGuard endpoint other.example:51820: Try again".into())
+        });
+        assert!(missing.is_err());
+    }
+
+    #[test]
+    fn reconnect_backoff_doubles_and_caps() {
+        assert_eq!(next_backoff(Duration::from_secs(2)), Duration::from_secs(4));
+        assert_eq!(
+            next_backoff(Duration::from_secs(32)),
+            Duration::from_secs(60)
+        );
+        assert_eq!(
+            next_backoff(Duration::from_secs(60)),
+            Duration::from_secs(60)
+        );
+    }
+
+    #[test]
+    fn broad_allowed_ips_keep_carrier_dns_and_the_lan() {
+        let mut config = parse_ini(&valid_config("0.0.0.0/4")).unwrap();
+        config.dns = vec!["1.1.1.1".into()];
+        let carrier = vec![
+            "10.255.255.254".parse().unwrap(),
+            "10.10.10.10".parse().unwrap(),
+            "127.0.0.1".parse().unwrap(),
+        ];
+        let lan = "192.168.0.0/24".parse().unwrap();
+        let plan = bypass_plan(&config, &carrier, Some(lan));
+        let wan: Vec<_> = plan.wan.iter().map(ToString::to_string).collect();
+        // 0.0.0.0/4 is 0.0.0.0–63.255.255.255, so it swallows 10/8 and not 172.16/12.
+        assert!(wan.contains(&"10.0.0.0/8".to_string()), "{wan:?}");
+        assert!(
+            !wan.iter()
+                .any(|net| net.starts_with("10.255") || net.starts_with("10.10")),
+            "{wan:?}"
+        );
+        assert!(plan.lan.is_empty(), "192.168.0.0/24 is outside 0.0.0.0/4");
+    }
+
+    #[test]
+    fn tunnel_dns_inside_10_8_keeps_that_block_and_punches_carrier_hosts() {
+        let config = parse_ini(&valid_config("0.0.0.0/4")).unwrap();
+        assert_eq!(config.dns, ["10.8.0.1"]);
+        let carrier = vec![
+            "10.255.255.254".parse().unwrap(),
+            "10.10.10.10".parse().unwrap(),
+        ];
+        let plan = bypass_plan(&config, &carrier, Some("192.168.0.0/24".parse().unwrap()));
+        let wan: Vec<_> = plan.wan.iter().map(ToString::to_string).collect();
+        assert!(wan.contains(&"10.255.255.254/32".to_string()), "{wan:?}");
+        assert!(wan.contains(&"10.10.10.10/32".to_string()), "{wan:?}");
+        assert!(!wan.iter().any(|net| net == "10.0.0.0/8"), "{wan:?}");
+    }
+
+    #[test]
+    fn half_internet_route_excludes_the_lan_prefix() {
+        let mut config = parse_ini(&valid_config("128.0.0.0/1")).unwrap();
+        config.dns.clear();
+        let plan = bypass_plan(&config, &[], Some("192.168.0.0/24".parse().unwrap()));
+        assert!(plan
+            .lan
+            .iter()
+            .any(|net| net.to_string() == "192.168.0.0/24"));
+        assert!(plan
+            .wan
+            .iter()
+            .any(|net| net.to_string() == "192.168.0.0/16"));
+    }
+
+    #[test]
+    fn nameservers_and_default_route_parse() {
+        let found = nameservers_in(
+            "nameserver 10.255.255.254\nnameserver 127.0.0.1\n# skip\nnameserver 10.10.10.10\n",
+        );
+        assert_eq!(
+            found,
+            vec![
+                "10.255.255.254".parse::<IpAddr>().unwrap(),
+                "10.10.10.10".parse().unwrap()
+            ]
+        );
+        let route = parse_default_route(
+            "default via 10.64.0.1 dev rmnet_data0 proto static metric 20\ndefault dev wg-u60 metric 50\n",
+        )
+        .unwrap();
+        assert_eq!(route.gateway.as_deref(), Some("10.64.0.1"));
+        assert_eq!(route.device.as_deref(), Some("rmnet_data0"));
+    }
+
+    #[test]
+    fn dnsmasq_snippet_applies_dns_and_rejects_injection() {
+        let body = dnsmasq_snippet(&["10.8.0.1".into(), "2001:db8::1".into()]);
+        assert!(body.contains("server=10.8.0.1\n"), "{body}");
+        assert!(body.contains("server=[2001:db8::1]\n"), "{body}");
+        assert!(body.contains("no-resolv\n"), "{body}");
+        assert!(!valid_dns_server("10.8.0.1\nserver=1.1.1.1"));
+        assert!(valid_dns_server("10.8.0.1"));
     }
 }

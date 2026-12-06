@@ -60,6 +60,7 @@ mod qr_decode;
 mod wifi;
 mod wifi_watchdog;
 mod wireguard;
+mod xray;
 
 use std::sync::Arc;
 
@@ -137,6 +138,7 @@ fn main() {
     let connwd_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
     let ttl_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
     let wireguard_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
+    let xray_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
     let dns_network_rx = dns_control::subscribe_network_changes(&event_bus);
     let identity_events = sim_identity::FIRMWARE_EVENTS
         .iter()
@@ -166,6 +168,7 @@ fn main() {
     state.tailscale.start_wan_watch(ts_wan_rx);
     state.ttl.start(ttl_wan_rx);
     state.wireguard.start(wireguard_wan_rx);
+    state.xray.start(xray_wan_rx);
     state.ota.start();
     state.oos_policy.start(
         Box::new(oos_policy::DeviceEffects::new(Arc::clone(&state))),

@@ -27,6 +27,9 @@ class SettingsViewModel @Inject constructor(
     private val _darkMode = MutableStateFlow<Boolean?>(authManager.darkMode)
     val darkMode: StateFlow<Boolean?> = _darkMode.asStateFlow()
 
+    private val _appFont = MutableStateFlow(authManager.appFont)
+    val appFont: StateFlow<String> = _appFont.asStateFlow()
+
     fun updateGateway(value: String) {
         _gateway.value = value
         authManager.savedGateway = value
@@ -41,6 +44,11 @@ class SettingsViewModel @Inject constructor(
     fun toggleDarkMode(enabled: Boolean) {
         _darkMode.value = enabled
         authManager.darkMode = enabled
+    }
+
+    fun selectFont(id: String) {
+        _appFont.value = id
+        authManager.appFont = id
     }
 
     fun logout() {

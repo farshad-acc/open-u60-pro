@@ -1,5 +1,9 @@
 package com.openu60.core.network
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import com.openu60.core.model.SimIdentityTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -8,17 +12,28 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
+import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class AgentClient @Inject constructor() {
+/**
+ * Talks to the on-router agent. Sockets are pinned to Wi-Fi so a phone with
+ * mobile data enabled does not try to reach 192.168.0.1 over the cellular
+ * network. The no-arg constructor is for JVM unit tests, which never open a socket.
+ */
+class AgentClient @JvmOverloads constructor(
+    private val appContext: Context? = null,
+) {
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json".toMediaType()
@@ -26,16 +41,10 @@ class AgentClient @Inject constructor() {
         internal val json = Json { ignoreUnknownKeys = true }
     }
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .build()
-
-    private val pingClient = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(3, TimeUnit.SECONDS)
-        .build()
+    private val clientsLock = Any()
+    private var boundKey: String? = null
+    private var httpClient: OkHttpClient? = null
+    private var pingClient: OkHttpClient? = null
 
     var baseURL: String = "http://192.168.0.1:9090"
     var token: String? = null
@@ -128,7 +137,7 @@ class AgentClient @Inject constructor() {
                 .url(baseURL)
                 .head()
                 .build()
-            val response = pingClient.newCall(request).execute()
+            val response = pingHttp().newCall(request).execute()
             response.code > 0
         } catch (_: Exception) {
             false
@@ -165,7 +174,7 @@ class AgentClient @Inject constructor() {
         }
 
         try {
-            val response = httpClient.newCall(builder.build()).execute()
+            val response = apiHttp().newCall(builder.build()).execute()
             val responseBody = response.body?.string() ?: ""
 
             when (response.code) {
@@ -222,6 +231,90 @@ class AgentClient @Inject constructor() {
             }
         }.toString()
     }
+
+    private fun apiHttp(): OkHttpClient = clients().first
+
+    private fun pingHttp(): OkHttpClient = clients().second
+
+    private fun clients(): Pair<OkHttpClient, OkHttpClient> {
+        val network = appContext?.let(::wifiNetwork)
+        appContext?.let { bindProcessToWifi(it, network) }
+        val key = network?.toString() ?: "unbound"
+        synchronized(clientsLock) {
+            val api = httpClient
+            val ping = pingClient
+            if (api != null && ping != null && boundKey == key) return api to ping
+            val builtApi = buildClient(network, connectSeconds = 5, readSeconds = 20, writeSeconds = 10, callSeconds = 30)
+            val builtPing = buildClient(network, connectSeconds = 3, readSeconds = 3, writeSeconds = 3, callSeconds = 6)
+            httpClient = builtApi
+            pingClient = builtPing
+            boundKey = key
+            return builtApi to builtPing
+        }
+    }
+
+    private fun buildClient(
+        network: Network?,
+        connectSeconds: Long,
+        readSeconds: Long,
+        writeSeconds: Long,
+        callSeconds: Long,
+    ): OkHttpClient {
+        val builder = OkHttpClient.Builder()
+            .connectTimeout(connectSeconds, TimeUnit.SECONDS)
+            .readTimeout(readSeconds, TimeUnit.SECONDS)
+            .writeTimeout(writeSeconds, TimeUnit.SECONDS)
+            .callTimeout(callSeconds, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor(LimitedRetryInterceptor(maxRetries = 2))
+        if (network != null) {
+            builder.socketFactory(network.socketFactory)
+        }
+        return builder.build()
+    }
+
+    private fun wifiNetwork(context: Context): Network? {
+        val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java) ?: return null
+        return manager.allNetworks.firstOrNull { network ->
+            val caps = manager.getNetworkCapabilities(network) ?: return@firstOrNull false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        }
+    }
+
+    private fun bindProcessToWifi(context: Context, network: Network?) {
+        val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java) ?: return
+        try {
+            manager.bindProcessToNetwork(network)
+        } catch (_: SecurityException) {
+            // The OkHttp socket factory still pins agent sockets to Wi-Fi.
+        }
+    }
+}
+
+internal class LimitedRetryInterceptor(private val maxRetries: Int) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        var attempt = 0
+        while (true) {
+            try {
+                return chain.proceed(request)
+            } catch (error: IOException) {
+                if (attempt >= maxRetries || !shouldRetryAgentCall(request.method, error)) throw error
+                attempt++
+                try {
+                    Thread.sleep(200L * attempt)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw InterruptedIOException(interrupted.message)
+                }
+            }
+        }
+    }
+}
+
+internal fun shouldRetryAgentCall(method: String, error: IOException): Boolean {
+    if (error is ConnectException || error is NoRouteToHostException || error is UnknownHostException) return true
+    return error is SocketTimeoutException && method.equals("GET", ignoreCase = true)
 }
 
 // MARK: - JSON helpers

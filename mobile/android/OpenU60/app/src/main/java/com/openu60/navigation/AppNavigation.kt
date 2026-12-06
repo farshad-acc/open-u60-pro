@@ -38,6 +38,8 @@ import com.openu60.feature.router.esim.RouterESimScreen
 import com.openu60.feature.router.qos.QoSScreen
 import com.openu60.feature.router.telemetry.TelemetryBlockerScreen
 import com.openu60.feature.router.vpn.VPNPassthroughScreen
+import com.openu60.feature.router.vpn.WireGuardScreen
+import com.openu60.feature.router.vpn.XrayScreen
 import com.openu60.feature.router.dns.DNSSettingsScreen
 import com.openu60.feature.router.dns.DoHCacheInspectorScreen
 import com.openu60.feature.router.wifi.GuestWiFiSettingsScreen
@@ -108,6 +110,8 @@ sealed class Screen(val route: String) {
     data object DNSSettings : Screen("router/dns")
     data object Firewall : Screen("router/firewall")
     data object TelemetryBlocker : Screen("router/telemetry_blocker")
+    data object WireGuard : Screen("router/wireguard")
+    data object Xray : Screen("router/xray")
     data object VPNPassthrough : Screen("router/vpn_passthrough")
     data object QoS : Screen("router/qos")
     data object DeviceControl : Screen("router/device_control")
@@ -218,6 +222,8 @@ fun AppNavigation() {
                     onNavigateToDNS = { navController.navigate(Screen.DNSSettings.route) },
                     onNavigateToFirewall = { navController.navigate(Screen.Firewall.route) },
                     onNavigateToTelemetryBlocker = { navController.navigate(Screen.TelemetryBlocker.route) },
+                    onNavigateToWireGuard = { navController.navigate(Screen.WireGuard.route) },
+                    onNavigateToXray = { navController.navigate(Screen.Xray.route) },
                     onNavigateToVPNPassthrough = { navController.navigate(Screen.VPNPassthrough.route) },
                     onNavigateToQoS = { navController.navigate(Screen.QoS.route) },
                     onNavigateToDeviceControl = { navController.navigate(Screen.DeviceControl.route) },
@@ -350,6 +356,12 @@ fun AppNavigation() {
             }
             composable(Screen.TelemetryBlocker.route) {
                 TelemetryBlockerScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.WireGuard.route) {
+                WireGuardScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Xray.route) {
+                XrayScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.VPNPassthrough.route) {
                 VPNPassthroughScreen(onBack = { navController.popBackStack() })

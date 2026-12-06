@@ -453,6 +453,7 @@ object LANParser {
 
 data class QoSConfig(
     val enabled: Boolean = false,
+    val supported: Boolean = true,
 ) {
     companion object {
         val empty = QoSConfig()
@@ -461,7 +462,11 @@ data class QoSConfig(
 
 object QoSParser {
     fun parse(data: Map<String, Any?>): QoSConfig {
-        return QoSConfig(enabled = DeviceParser.asBool(data["qos_switch"]))
+        val supported = (data["supported"] as? Boolean) ?: (data["reason"] != "unsupported")
+        return QoSConfig(
+            enabled = DeviceParser.asBool(data["qos_switch"]),
+            supported = supported,
+        )
     }
 }
 

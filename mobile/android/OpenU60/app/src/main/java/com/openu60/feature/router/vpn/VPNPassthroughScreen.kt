@@ -66,7 +66,13 @@ fun VPNPassthroughScreen(
 
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("VPN Passthrough", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("ALG / SIP passthrough", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "This is not a VPN client. It only toggles firmware ALG helpers. Use WireGuard or V2Ray for a tunnel.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         ToggleRow("L2TP", state.config.l2tp) { viewModel.toggle("l2tp_passthrough", it) }
                         ToggleRow("PPTP", state.config.pptp) { viewModel.toggle("pptp_passthrough", it) }

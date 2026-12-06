@@ -47,6 +47,8 @@
     <string name="settings_refresh_interval">Refresh interval: %1$ds</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_dark_mode">Dark mode</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_font_hint">Vazirmatn is the default and includes Persian.</string>
     <string name="settings_about">About</string>
     <string name="settings_companion_app">Companion app for ZTE U60 Pro (MU5250)</string>
     <string name="settings_disclaimer">This app is not affiliated with, endorsed by, or sponsored by ZTE Corporation. ZTE and U60 Pro are trademarks of ZTE Corporation.</string>

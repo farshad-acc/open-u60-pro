@@ -30,6 +30,7 @@ pub struct AppState {
     pub tailscale: Arc<crate::tailscale::TailscaleManager>,
     pub ttl: Arc<crate::ttl::TtlManager>,
     pub wireguard: Arc<crate::wireguard::WireGuardManager>,
+    pub xray: Arc<crate::xray::XrayManager>,
     pub ota: Arc<crate::ota::OtaManager>,
     /// Single-flight TTL cache in front of the `ubus` CLI (see cache.rs).
     pub cache: Arc<UbusCache>,
@@ -73,6 +74,7 @@ impl AppState {
             tailscale: Arc::new(crate::tailscale::TailscaleManager::new()),
             ttl: Arc::new(crate::ttl::TtlManager::new()),
             wireguard: Arc::new(crate::wireguard::WireGuardManager::new()),
+            xray: Arc::new(crate::xray::XrayManager::new()),
             ota,
             cache: Arc::new(UbusCache::new()),
             oos_policy: Arc::new(crate::oos_policy::OosPolicy::new()),

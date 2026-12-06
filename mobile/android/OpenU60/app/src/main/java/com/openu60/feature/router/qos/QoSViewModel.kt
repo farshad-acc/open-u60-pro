@@ -34,7 +34,7 @@ class QoSViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val data = agentClient.getJSON("/api/network/qos")
+                val data = agentClient.getJSON("/api/router/qos")
                 val config = QoSParser.parse(data)
                 _state.value = _state.value.copy(config = config, isLoading = false)
             } catch (e: AgentError.Unauthorized) {
@@ -49,7 +49,11 @@ class QoSViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.putJSON("/api/network/qos", mapOf("qos_switch" to if (enabled) "1" else "0"))
+                if (!_state.value.config.supported) {
+                    setError("QoS is not supported on this firmware")
+                    return@launch
+                }
+                agentClient.putJSON("/api/router/qos", mapOf("qos_switch" to if (enabled) "1" else "0"))
                 _state.value = _state.value.copy(message = "QoS ${if (enabled) "enabled" else "disabled"}", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
