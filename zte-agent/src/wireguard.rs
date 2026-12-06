@@ -789,8 +789,10 @@ fn next_backoff(current: Duration) -> Duration {
     current.saturating_mul(2).clamp(RETRY_MIN, RETRY_MAX)
 }
 
-/// Resolve every endpoint before `clear_owned_state`. A failed lookup keeps
-/// the running tunnel and the last good address for the retry.
+/// Hot restart leaves the previous process's kernel routes in place. Those
+/// routes still point carrier DNS into `wg-u60` after the process is gone, so
+/// the endpoint lookup must not run until that tunnel is gone and the bypass
+/// routes are installed. A cached address covers a lookup that still fails.
 fn apply_tunnel(
     config: &Config,
     endpoints: &mut HashMap<String, SocketAddr>,
@@ -814,46 +816,54 @@ fn apply_tunnel(
         message,
         torn_down: false,
     })?;
-    let mut resolved = Vec::with_capacity(config.peers.len());
-    for peer in &config.peers {
-        resolved.push(
-            resolve_with_cache(&peer.endpoint, endpoints).map_err(|message| ApplyFailure {
-                message,
-                torn_down: false,
-            })?,
-        );
-    }
+    // Learn resolvers and the WAN gateway while the old routes, if any, are
+    // still visible, then drop the tunnel before asking DNS for the endpoint.
     observe_carrier_dns(carrier_dns);
     let lan = read_lan_prefix();
     let plan = bypass_plan(config, carrier_dns, lan);
     let wan = read_wan_path();
-    if !plan.wan.is_empty() && wan.is_none() {
-        return Err(ApplyFailure {
-            message: "WAN gateway is not known yet; carrier DNS would be unreachable through the tunnel. Try again".into(),
-            torn_down: false,
-        });
-    }
     clear_owned_state().map_err(|message| ApplyFailure {
         message,
         torn_down: true,
     })?;
     delete_routes(previous);
-    if let Err(error) = bring_up(config, &resolved) {
-        let _ = clear_owned_state();
-        delete_routes(previous);
+    if !plan.wan.is_empty() && wan.is_none() {
         return Err(ApplyFailure {
-            message: error,
+            message: "WAN gateway is not known yet; carrier DNS would be unreachable through the tunnel. Try again".into(),
             torn_down: true,
         });
     }
     let mut installed = Vec::new();
     if let Err(error) = install_bypass(&plan, wan.as_ref(), &mut installed) {
-        let _ = clear_owned_state();
         delete_routes(&installed);
         return Err(ApplyFailure {
             message: error,
             torn_down: true,
         });
+    }
+    let mut resolved = Vec::with_capacity(config.peers.len());
+    for peer in &config.peers {
+        match resolve_with_cache(&peer.endpoint, endpoints) {
+            Ok(address) => resolved.push(address),
+            Err(message) => {
+                return Err(ApplyFailure {
+                    message,
+                    torn_down: true,
+                });
+            }
+        }
+    }
+    if let Err(error) = bring_up(config, &resolved) {
+        let _ = clear_owned_state();
+        return Err(ApplyFailure {
+            message: error,
+            torn_down: true,
+        });
+    }
+    // Tunnel routes are broader. Refresh the bypasses so carrier DNS and the
+    // LAN stay on the WAN after `bring_up`.
+    if let Err(error) = install_bypass(&plan, wan.as_ref(), &mut Vec::new()) {
+        eprintln!("[wireguard] carrier DNS bypass refresh failed: {error}");
     }
     match apply_dns_snippet(&config.dns) {
         Ok(DnsApply::Applied) => Ok(ApplyOutcome {
