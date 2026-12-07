@@ -59,6 +59,13 @@ fun DashboardScreen(
     var directName by remember(directSsid) { mutableStateOf(directSsid) }
     var vpnKey by remember { mutableStateOf("") }
     var directKey by remember { mutableStateOf("") }
+    val vpnBand by viewModel.vpnBand.collectAsState()
+    val directBand by viewModel.directBand.collectAsState()
+    val vpnChoices by viewModel.vpnChoices.collectAsState()
+    val vpnMessage by viewModel.vpnMessage.collectAsState()
+    var showVpn by remember { mutableStateOf(false) }
+    var vpnBandChoice by remember(vpnBand) { mutableStateOf(vpnBand) }
+    var directBandChoice by remember(directBand) { mutableStateOf(directBand) }
 
     if (authState != AuthState.LOGGED_IN) {
         Box(
@@ -122,18 +129,48 @@ fun DashboardScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.two_wifi), modifier = Modifier.weight(1f))
                         Switch(checked = splitEnabled, onCheckedChange = {
-                            viewModel.saveSplit(it, vpnName, directName, vpnKey, directKey)
+                            viewModel.saveSplit(it, vpnName, directName, vpnKey, directKey, vpnBandChoice, directBandChoice)
                         })
                     }
                     OutlinedTextField(value = vpnName, onValueChange = { vpnName = it }, label = { Text(stringResource(R.string.vpn_network)) }, modifier = Modifier.fillMaxWidth())
+                    BandChoice(vpnBandChoice) { vpnBandChoice = it }
                     OutlinedTextField(value = vpnKey, onValueChange = { vpnKey = it }, label = { Text(stringResource(R.string.vpn_password)) }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = directName, onValueChange = { directName = it }, label = { Text(stringResource(R.string.direct_network)) }, modifier = Modifier.fillMaxWidth())
+                    BandChoice(directBandChoice) { directBandChoice = it }
                     OutlinedTextField(value = directKey, onValueChange = { directKey = it }, label = { Text(stringResource(R.string.direct_password)) }, modifier = Modifier.fillMaxWidth())
-                    Button(onClick = { viewModel.saveSplit(splitEnabled, vpnName, directName, vpnKey, directKey) }) {
+                    Button(onClick = { viewModel.saveSplit(splitEnabled, vpnName, directName, vpnKey, directKey, vpnBandChoice, directBandChoice) }) {
                         Text(stringResource(R.string.t_save_efc007a3))
                     }
                     if (splitMessage != null) Text(splitMessage!!, color = MaterialTheme.colorScheme.error)
                 }
+            }
+            Button(onClick = { showVpn = true; viewModel.loadVpnChoices() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.vpn_tile))
+            }
+            if (showVpn) {
+                AlertDialog(
+                    onDismissRequest = { showVpn = false },
+                    title = { Text(stringResource(R.string.vpn_tile)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            vpnChoices.forEach { choice ->
+                                val id = choice["id"] as? String ?: return@forEach
+                                val name = choice["name"] as? String ?: id
+                                val supported = choice["supported"] != false
+                                val active = choice["enabled"] == true || choice["active"] == true
+                                TextButton(
+                                    onClick = { viewModel.selectVpn(id) },
+                                    enabled = supported || id == "off",
+                                ) {
+                                    Text(if (active) "$name · on" else if (supported) name else "$name — ${stringResource(R.string.t_not_supported_on_this_fi_88a14386)}")
+                                }
+                            }
+                            TextButton(onClick = { viewModel.selectVpn("off") }) { Text(stringResource(R.string.vpn_off)) }
+                            if (vpnMessage != null) Text(vpnMessage!!)
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showVpn = false }) { Text(stringResource(R.string.t_ok_9ce3bd42)) } },
+                )
             }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -649,6 +686,16 @@ private fun signalQualityLabelRes(rsrp: Double?): Int {
         rsrp >= -100 -> R.string.dashboard_good
         rsrp >= -110 -> R.string.dashboard_fair
         else -> R.string.dashboard_poor
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BandChoice(selected: String, onSelect: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("both" to "2.4 + 5", "2g" to "2.4 GHz", "5g" to "5 GHz").forEach { (id, label) ->
+            FilterChip(selected = selected == id, onClick = { onSelect(id) }, label = { Text(label) })
+        }
     }
 }
 

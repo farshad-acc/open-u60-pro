@@ -64,6 +64,9 @@ import com.openu60.feature.tools.process.ProcessListScreen
 import com.openu60.feature.tools.speedtest.LANSpeedTestScreen
 import com.openu60.feature.tools.speedtest.SpeedTestScreen
 import com.openu60.feature.usb.USBModeScreen
+import com.openu60.feature.vpn.VpnHubScreen
+import com.openu60.feature.data.DataUsageScreen
+import com.openu60.feature.router.ttl.TtlScreen
 
 sealed class Screen(val route: String) {
     // Bottom tabs
@@ -122,6 +125,9 @@ sealed class Screen(val route: String) {
     data object SignalDetect : Screen("router/signal_detect")
     data object ScheduleReboot : Screen("router/schedule_reboot")
     data object DoHCache : Screen("router/doh_cache")
+    data object VpnHub : Screen("router/vpn_hub")
+    data object DataUsage : Screen("router/data_usage")
+    data object Ttl : Screen("router/ttl")
 
     // SMS Forwarding
     data object SMSForwardConfig : Screen("sms/forward/config")
@@ -228,7 +234,29 @@ fun AppNavigation() {
                     onNavigateToQoS = { navController.navigate(Screen.QoS.route) },
                     onNavigateToDeviceControl = { navController.navigate(Screen.DeviceControl.route) },
                     onNavigateToScheduleReboot = { navController.navigate(Screen.ScheduleReboot.route) },
+                    onNavigateToVpnHub = { navController.navigate(Screen.VpnHub.route) },
+                    onNavigateToDataUsage = { navController.navigate(Screen.DataUsage.route) },
+                    onNavigateToTtl = { navController.navigate(Screen.Ttl.route) },
+                    onNavigateToClients = { navController.navigate(Screen.Clients.route) },
+                    onNavigateToUsb = { navController.navigate(Screen.USBMode.route) },
+                    onNavigateToScheduler = { navController.navigate(Screen.Scheduler.route) },
+                    onNavigateToDeviceInfo = { navController.navigate(Screen.DeviceInfo.route) },
+                    onNavigateToSms = { navController.navigate(Screen.SMSList.route) },
                 )
+            }
+            composable(Screen.VpnHub.route) {
+                VpnHubScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenWireGuard = { navController.navigate(Screen.WireGuard.route) },
+                    onOpenXray = { navController.navigate(Screen.Xray.route) },
+                    onOpenSplit = { navController.navigate(Screen.Dashboard.route) },
+                )
+            }
+            composable(Screen.DataUsage.route) {
+                DataUsageScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Ttl.route) {
+                TtlScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.Tools.route) {
                 ToolsListScreen(

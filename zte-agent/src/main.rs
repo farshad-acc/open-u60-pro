@@ -59,6 +59,7 @@ mod calendar;
 #[path = "web/qr_decode.rs"]
 mod qr_decode;
 mod wifi;
+mod vpn_catalog;
 mod wifi_split;
 #[cfg(test)]
 mod android_contract;

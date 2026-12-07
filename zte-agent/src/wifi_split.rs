@@ -24,8 +24,51 @@ struct SplitConfig {
     enabled: bool,
     vpn_ssid: String,
     vpn_key: String,
+    /// `both`, `2g`, or `5g`. One name on the chosen radios.
+    #[serde(default = "both_bands")]
+    vpn_band: String,
     direct_ssid: String,
     direct_key: String,
+    #[serde(default = "both_bands")]
+    direct_band: String,
+}
+
+fn both_bands() -> String {
+    "both".into()
+}
+
+fn normalize_band(band: &str) -> &'static str {
+    match band {
+        "2g" | "5g" => {
+            if band == "2g" {
+                "2g"
+            } else {
+                "5g"
+            }
+        }
+        _ => "both",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn band_choice_disables_only_the_other_radio() {
+        assert_eq!(band_disabled("2g"), ("0", "1"));
+        assert_eq!(band_disabled("5g"), ("1", "0"));
+        assert_eq!(band_disabled("both"), ("0", "0"));
+        assert_eq!(normalize_band("nope"), "both");
+    }
+}
+
+pub fn band_disabled(band: &str) -> (&'static str, &'static str) {
+    match band {
+        "2g" => ("0", "1"),
+        "5g" => ("1", "0"),
+        _ => ("0", "0"),
+    }
 }
 
 impl Default for SplitConfig {
@@ -34,8 +77,10 @@ impl Default for SplitConfig {
             enabled: false,
             vpn_ssid: "_-Farshad-_".into(),
             vpn_key: String::new(),
+            vpn_band: both_bands(),
             direct_ssid: "-Farshad-".into(),
             direct_key: String::new(),
+            direct_band: both_bands(),
         }
     }
 }
@@ -63,7 +108,9 @@ pub fn status(_state: &AppState) -> (u16, Value) {
             "enabled": config.enabled && ACTIVE.load(Ordering::SeqCst),
             "configured": config.enabled,
             "vpn_ssid": config.vpn_ssid,
+            "vpn_band": normalize_band(&config.vpn_band),
             "direct_ssid": config.direct_ssid,
+            "direct_band": normalize_band(&config.direct_band),
             "mode": if ACTIVE.load(Ordering::SeqCst) { "fwmark" } else { "off" },
             "vpn_subnet": "192.168.0.0/24",
             "note": "Main SSID uses the VPN. Guest SSID stays on the carrier. Passwords are not returned.",
@@ -91,6 +138,12 @@ pub fn update(state: &AppState, body: &[u8]) -> (u16, Value) {
     }
     if let Some(value) = parsed["direct_key"].as_str() {
         next.direct_key = value.to_string();
+    }
+    if let Some(value) = parsed["vpn_band"].as_str() {
+        next.vpn_band = normalize_band(value).to_string();
+    }
+    if let Some(value) = parsed["direct_band"].as_str() {
+        next.direct_band = normalize_band(value).to_string();
     }
     if next.vpn_ssid.is_empty() || next.direct_ssid.is_empty() {
         return (
@@ -123,6 +176,11 @@ fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
     clear_rules();
     ACTIVE.store(false, Ordering::SeqCst);
     if !config.enabled {
+        let _ = ubus::uci_set_no_commit("wireless.main_2g.disabled", "0");
+        let _ = ubus::uci_set_no_commit("wireless.main_5g.disabled", "0");
+        let _ = ubus::uci_commit("wireless");
+        let off = json!({"guest_disabled": "1"});
+        let _ = wifi::guest_set(state, off.to_string().as_bytes());
         let _ = state.wireguard.reapply();
         return Ok(());
     }
@@ -149,9 +207,15 @@ fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
     let _ = ubus::uci_set_no_commit("wireless.backhaul_2g.disabled", "1");
     let _ = ubus::uci_set_no_commit("wireless.backhaul_5g.disabled", "1");
     let _ = ubus::uci_commit("wireless");
-    guest.insert("guest_disabled".into(), json!("0"));
+    let (guest_2g, guest_5g) = band_disabled(&config.direct_band);
+    guest.insert("guest_disabled_2g".into(), json!(guest_2g));
+    guest.insert("guest_disabled_5g".into(), json!(guest_5g));
     guest.insert("guest_isolate".into(), json!("0"));
     guest.insert("guest_active_time".into(), json!("0"));
+    let (vpn_2g, vpn_5g) = band_disabled(&config.vpn_band);
+    let _ = ubus::uci_set_no_commit("wireless.main_2g.disabled", vpn_2g);
+    let _ = ubus::uci_set_no_commit("wireless.main_5g.disabled", vpn_5g);
+    let _ = ubus::uci_commit("wireless");
     let (status, body) = wifi::guest_set(state, &serde_json::to_vec(&guest).unwrap_or_default());
     if status >= 400 {
         return Err(body["error"]
@@ -412,6 +476,8 @@ fn snapshot_ssids() -> Value {
     json!({
         "ssid_2g": map.get("wireless.main_2g.ssid").cloned().unwrap_or_default(),
         "ssid_5g": map.get("wireless.main_5g.ssid").cloned().unwrap_or_default(),
+        "main_2g_disabled": map.get("wireless.main_2g.disabled").cloned().unwrap_or_default(),
+        "main_5g_disabled": map.get("wireless.main_5g.disabled").cloned().unwrap_or_default(),
         "key_2g": map.get("wireless.main_2g.key").cloned().unwrap_or_default(),
         "key_5g": map.get("wireless.main_5g.key").cloned().unwrap_or_default(),
         "guest_ssid": map.get("wireless.guest_2g.ssid").cloned().unwrap_or_default(),
@@ -426,6 +492,14 @@ fn snapshot_ssids() -> Value {
 
 fn restore_ssids(state: &AppState, snapshot: &Value) {
     let _ = wifi::wifi_set(state, snapshot.to_string().as_bytes());
+    let _ = ubus::uci_set_no_commit(
+        "wireless.main_2g.disabled",
+        snapshot["main_2g_disabled"].as_str().unwrap_or("0"),
+    );
+    let _ = ubus::uci_set_no_commit(
+        "wireless.main_5g.disabled",
+        snapshot["main_5g_disabled"].as_str().unwrap_or("0"),
+    );
     let guest = json!({
         "guest_ssid": snapshot["guest_ssid"],
         "guest_key": snapshot["guest_key"],

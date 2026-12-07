@@ -418,6 +418,8 @@ fn route_inner(method: &Method, path: &str, state: &AppState, body: &[u8]) -> (u
         (&Method::Put, "/api/vpn/xray") => crate::xray::import(&state.xray, body),
         (&Method::Post, "/api/vpn/xray/enable") => crate::xray::enable(&state.xray),
         (&Method::Post, "/api/vpn/xray/disable") => crate::xray::disable(&state.xray),
+        (&Method::Get, "/api/vpn/catalog") => crate::vpn_catalog::catalog(state),
+        (&Method::Post, "/api/vpn/select") => crate::vpn_catalog::select(state, body),
         (&Method::Get, "/api/router/domain-filter") => router::router_domain_filter_get(state),
         (&Method::Put, "/api/router/domain-filter") => router::router_domain_filter_set(state, body),
         (&Method::Get, "/api/router/apn/mode") => router::router_apn_mode_get(state),

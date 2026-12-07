@@ -57,6 +57,10 @@ class DashboardViewModel @Inject constructor(
     val neverSleep = MutableStateFlow(false)
     val sleepHeld = MutableStateFlow(false)
     val splitMessage = MutableStateFlow<String?>(null)
+    val vpnBand = MutableStateFlow("both")
+    val directBand = MutableStateFlow("both")
+    val vpnChoices = MutableStateFlow<List<Map<String, Any?>>>(emptyList())
+    val vpnMessage = MutableStateFlow<String?>(null)
 
     // UI state
     val isLoading = MutableStateFlow(false)
@@ -364,6 +368,8 @@ class DashboardViewModel @Inject constructor(
             splitEnabled.value = data["enabled"] == true || data["configured"] == true
             (data["vpn_ssid"] as? String)?.takeIf { it.isNotBlank() }?.let { vpnSsid.value = it }
             (data["direct_ssid"] as? String)?.takeIf { it.isNotBlank() }?.let { directSsid.value = it }
+            (data["vpn_band"] as? String)?.let { vpnBand.value = it }
+            (data["direct_band"] as? String)?.let { directBand.value = it }
         } catch (_: Exception) {}
     }
 
@@ -392,13 +398,15 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    fun saveSplit(enabled: Boolean, vpn: String, direct: String, vpnKey: String, directKey: String) {
+    fun saveSplit(enabled: Boolean, vpn: String, direct: String, vpnKey: String, directKey: String, vpnBandChoice: String, directBandChoice: String) {
         viewModelScope.launch {
             try {
                 val body = mutableMapOf<String, Any>(
                     "enabled" to enabled,
                     "vpn_ssid" to vpn,
                     "direct_ssid" to direct,
+                    "vpn_band" to vpnBandChoice,
+                    "direct_band" to directBandChoice,
                 )
                 if (vpnKey.isNotBlank()) body["vpn_key"] = vpnKey
                 if (directKey.isNotBlank()) body["direct_key"] = directKey
@@ -406,9 +414,43 @@ class DashboardViewModel @Inject constructor(
                 splitEnabled.value = enabled
                 vpnSsid.value = vpn
                 directSsid.value = direct
+                vpnBand.value = vpnBandChoice
+                directBand.value = directBandChoice
                 splitMessage.value = null
             } catch (e: Exception) {
                 splitMessage.value = e.message ?: "Not supported on this firmware"
+            }
+        }
+    }
+
+    fun loadVpnChoices() {
+        viewModelScope.launch {
+            try {
+                val data = client.getJSON("/api/vpn/catalog")
+                @Suppress("UNCHECKED_CAST")
+                val tunnels = data["tunnels"] as? List<Map<String, Any?>> ?: emptyList()
+                @Suppress("UNCHECKED_CAST")
+                val unsupported = data["unsupported"] as? List<Map<String, Any?>> ?: emptyList()
+                vpnChoices.value = tunnels + unsupported
+                vpnMessage.value = null
+            } catch (e: Exception) {
+                vpnMessage.value = e.message
+            }
+        }
+    }
+
+    fun selectVpn(id: String) {
+        viewModelScope.launch {
+            try {
+                val data = client.postJSON("/api/vpn/select", mapOf("id" to id))
+                if (data["supported"] == false) {
+                    vpnMessage.value = data["reason"] as? String ?: "Not supported on this firmware"
+                } else {
+                    vpnMessage.value = null
+                    loadVpnChoices()
+                }
+            } catch (e: Exception) {
+                vpnMessage.value = e.message ?: "Not supported on this firmware"
             }
         }
     }
