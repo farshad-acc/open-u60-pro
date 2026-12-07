@@ -127,7 +127,7 @@ fun StockToolsScreen(
                 }
                 else -> {
                     Button(onClick = { viewModel.run { postJSON("/api/device/fota", mapOf("action" to "check")) } }, Modifier.fillMaxWidth()) { Text("Check firmware") }
-                    OutlinedTextField(text, { text = it }, label = { Text("Timezone") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(text, { text = it }, label = { Text("Timezone, or current web password") }, modifier = Modifier.fillMaxWidth())
                     Button(onClick = { viewModel.run { putJSON("/api/device/sntp", mapOf("timezone" to text)) } }, Modifier.fillMaxWidth()) { Text("SNTP") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("VoLTE", Modifier.weight(1f))
