@@ -172,26 +172,20 @@ fun AppNavigation() {
     Scaffold(
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    bottomNavItems.forEach { item ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
-                        val label = stringResource(item.labelRes)
-                        NavigationBarItem(
-                            icon = { Icon(item.icon, contentDescription = label) },
-                            label = { Text(label) },
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                        )
-                    }
-                }
+                OpenBottomBar(
+                    selectedRoute = bottomNavItems.firstOrNull { item ->
+                        currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
+                    }?.screen?.route,
+                    onSelect = { route ->
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
             }
         },
     ) { innerPadding ->

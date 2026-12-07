@@ -38,6 +38,10 @@ class DashboardViewModel @Inject constructor(
 
     // Traffic
     val speed = MutableStateFlow(TrafficSpeed.zero)
+    val speedHistory = MutableStateFlow<List<Float>>(emptyList())
+    val usageUsed = MutableStateFlow(0L)
+    val usageCap = MutableStateFlow(0L)
+    private val speedTrace = ArrayDeque<Pair<Long, Float>>()
     val trafficStats = MutableStateFlow(TrafficStats.empty)
 
     // Network
@@ -128,6 +132,7 @@ class DashboardViewModel @Inject constructor(
                 val simJob = async { fetchSimStatus() }
                 val splitJob = async { fetchSplit() }
                 val sleepJob = async { fetchSleep() }
+                val usageJob = async { fetchUsage() }
 
                 batteryJob.await()
                 thermalJob.await()
@@ -141,6 +146,7 @@ class DashboardViewModel @Inject constructor(
                 simJob.await()
                 splitJob.await()
                 sleepJob.await()
+                usageJob.await()
             }
 
             lastUpdated.value = System.currentTimeMillis()
@@ -270,6 +276,32 @@ class DashboardViewModel @Inject constructor(
                     return
                 }
             } catch (_: Exception) {}
+        } catch (_: Exception) {
+        } finally {
+            recordSpeedSample()
+        }
+    }
+
+    private fun recordSpeedSample() {
+        val now = System.currentTimeMillis()
+        speedTrace.addLast(now to speed.value.downloadBytesPerSec.toFloat())
+        while (speedTrace.isNotEmpty() && now - speedTrace.first().first > 60_000L) {
+            speedTrace.removeFirst()
+        }
+        speedHistory.value = speedTrace.map { it.second }
+    }
+
+    private suspend fun fetchUsage() {
+        try {
+            val data = client.getJSON("/api/data-usage")
+            val month = data["month"] as? Map<*, *>
+            val rx = DeviceParser.asLong(month?.get("rx_bytes")) ?: 0L
+            val tx = DeviceParser.asLong(month?.get("tx_bytes")) ?: 0L
+            usageUsed.value = rx + tx
+            val limit = data["limit"] as? Map<*, *>
+            val enabled = limit?.get("enabled") == true
+            val bytes = DeviceParser.asLong(limit?.get("bytes")) ?: 0L
+            usageCap.value = if (enabled && bytes > 0L) bytes else 0L
         } catch (_: Exception) {}
     }
 

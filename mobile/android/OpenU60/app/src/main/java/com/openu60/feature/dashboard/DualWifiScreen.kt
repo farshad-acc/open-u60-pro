@@ -70,34 +70,75 @@ fun DualWifiScreen(
             )
         },
     ) { padding ->
-        Column(
+        DualWifiForm(
+            enabled = enabled,
+            onEnabled = { enabled = it },
+            vpnName = vpnName,
+            onVpnName = { vpnName = it },
+            directName = directName,
+            onDirectName = { directName = it },
+            vpnKey = vpnKey,
+            onVpnKey = { vpnKey = it },
+            directKey = directKey,
+            onDirectKey = { directKey = it },
+            vpnBand = vpnBandChoice,
+            onVpnBand = { vpnBandChoice = it },
+            directBand = directBandChoice,
+            onDirectBand = { directBandChoice = it },
+            message = splitMessage,
+            onSave = {
+                viewModel.saveSplit(enabled, vpnName, directName, vpnKey, directKey, vpnBandChoice, directBandChoice)
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        )
+    }
+}
+
+@Composable
+fun DualWifiForm(
+    enabled: Boolean,
+    onEnabled: (Boolean) -> Unit,
+    vpnName: String,
+    onVpnName: (String) -> Unit,
+    directName: String,
+    onDirectName: (String) -> Unit,
+    vpnKey: String,
+    onVpnKey: (String) -> Unit,
+    directKey: String,
+    onDirectKey: (String) -> Unit,
+    vpnBand: String,
+    onVpnBand: (String) -> Unit,
+    directBand: String,
+    onDirectBand: (String) -> Unit,
+    message: String?,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.dual_wifi_lead))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.two_wifi), modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                Switch(checked = enabled, onCheckedChange = { enabled = it })
+                Switch(checked = enabled, onCheckedChange = onEnabled)
             }
             Text(DisplayFormat.ltr(vpnName.ifBlank { "—" }), fontWeight = FontWeight.Bold)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OutlinedTextField(
                     value = vpnName,
-                    onValueChange = { vpnName = it },
+                    onValueChange = onVpnName,
                     label = { Text(stringResource(R.string.vpn_network)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
             }
-            BandChoice(vpnBandChoice) { vpnBandChoice = it }
+            BandChoice(vpnBand, onVpnBand)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OutlinedTextField(
                     value = vpnKey,
-                    onValueChange = { vpnKey = it },
+                    onValueChange = onVpnKey,
                     label = { Text(stringResource(R.string.vpn_password)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -107,32 +148,29 @@ fun DualWifiScreen(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OutlinedTextField(
                     value = directName,
-                    onValueChange = { directName = it },
+                    onValueChange = onDirectName,
                     label = { Text(stringResource(R.string.direct_network)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
             }
-            BandChoice(directBandChoice) { directBandChoice = it }
+            BandChoice(directBand, onDirectBand)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 OutlinedTextField(
                     value = directKey,
-                    onValueChange = { directKey = it },
+                    onValueChange = onDirectKey,
                     label = { Text(stringResource(R.string.direct_password)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
             }
             Button(
-                onClick = {
-                    viewModel.saveSplit(enabled, vpnName, directName, vpnKey, directKey, vpnBandChoice, directBandChoice)
-                },
+                onClick = onSave,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.t_save_efc007a3))
             }
-            if (splitMessage != null) Text(splitMessage!!)
-        }
+            if (message != null) Text(message)
     }
 }
 

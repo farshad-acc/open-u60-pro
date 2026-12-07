@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -55,7 +56,7 @@ class MainActivity : AppCompatActivity() {
             val typography = remember(appFont) { Typography().withFont(fontFamilyFor(appFont)) }
 
             MaterialTheme(
-                colorScheme = if (useDark) darkColorScheme() else lightColorScheme(),
+                colorScheme = if (useDark) openDarkColors() else lightColorScheme(),
                 typography = typography,
             ) {
                 Surface(
@@ -68,6 +69,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
+internal fun openDarkColors() = darkColorScheme(
+    primary = Color(0xFF2EE6C8),
+    onPrimary = Color(0xFF04221C),
+    secondary = Color(0xFF7CF4E0),
+    background = Color(0xFF070B14),
+    surface = Color(0xFF141C2C),
+)
 
 internal fun applySavedLanguage(code: String) {
     val locales = when (code) {

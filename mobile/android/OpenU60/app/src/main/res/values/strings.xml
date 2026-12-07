@@ -430,4 +430,14 @@
     <string name="dashboard_off">Off</string>
     <string name="dashboard_no_vpn">No tunnel</string>
     <string name="dual_wifi_lead">One network through the tunnel, one direct.</string>
+    <string name="dashboard_wireguard">WireGuard</string>
+    <string name="dashboard_speed_window">Last 60 seconds</string>
+    <string name="dashboard_cpu">CPU</string>
+    <string name="dashboard_active">Active</string>
+    <string name="dashboard_usage_monthly">Monthly usage</string>
+    <string name="dashboard_usage_of">%1$s of %2$s</string>
+    <string name="dashboard_usage_note">Monthly total against the cap, when one is set.</string>
+    <string name="dashboard_sms_unread">Unread</string>
+    <string name="dashboard_auto">Auto</string>
+    <string name="dashboard_vpn_lead">Pick one tunnel, or turn them off.</string>
 </resources>

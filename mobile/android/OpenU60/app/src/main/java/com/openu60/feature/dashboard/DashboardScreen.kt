@@ -2,8 +2,6 @@ package com.openu60.feature.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -87,9 +85,8 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xFF070B14))
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Error card
             if (error != null) {
@@ -141,6 +138,10 @@ fun DashboardScreen(
                 onOpenSignal = onNavigateToSignal,
                 onSelectTunnel = { id -> viewModel.selectVpn(id) },
                 onReboot = { viewModel.reboot() },
+                speedHistory = viewModel.speedHistory.collectAsState().value,
+                usageUsed = viewModel.usageUsed.collectAsState().value,
+                usageCap = viewModel.usageCap.collectAsState().value,
+                modifier = Modifier.weight(1f),
             )
         }
     }

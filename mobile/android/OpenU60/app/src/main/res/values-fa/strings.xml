@@ -341,7 +341,7 @@
     <string name="sleep_held">وقتی VPN روشن است مودم بیدار می‌ماند. این انتخاب با خاموش شدن تونل برمی‌گردد.</string>
     <string name="auto_sleep">خواب خودکار</string>
     <string name="two_wifi">دو وای‌فای</string>
-    <string name="vpn_network">شبکه VPN</string>
+    <string name="vpn_network">شبکهٔ فیلترشکن</string>
     <string name="vpn_tile">فیلترشکن</string>
     <string name="vpn_off">خاموش کردن VPN</string>
     <string name="home_topics">کنترل‌ها</string>
@@ -356,7 +356,7 @@
     <string name="topic_system">سیستم</string>
     <string name="ttl_title">TTL</string>
     <string name="direct_network">شبکه مستقیم</string>
-    <string name="vpn_password">گذرواژه VPN</string>
+    <string name="vpn_password">گذرواژهٔ فیلترشکن</string>
     <string name="direct_password">گذرواژه مستقیم</string>
     <string name="app_name">OpenU60</string>
     <string name="nav_dashboard">داشبورد</string>
@@ -389,6 +389,16 @@
     <string name="dashboard_off">خاموش</string>
     <string name="dashboard_no_vpn">بدون فیلترشکن</string>
     <string name="dual_wifi_lead">یکی با فیلترشکن، یکی مستقیم.</string>
+    <string name="dashboard_wireguard">وایرگارد</string>
+    <string name="dashboard_speed_window">۶۰ ثانیهٔ اخیر</string>
+    <string name="dashboard_cpu">پردازنده</string>
+    <string name="dashboard_active">فعال</string>
+    <string name="dashboard_usage_monthly">مصرف ماهانه</string>
+    <string name="dashboard_usage_of">%1$s از %2$s</string>
+    <string name="dashboard_usage_note">مجموع ماه در برابر سقف، اگر سقف گذاشته شده باشد.</string>
+    <string name="dashboard_sms_unread">خوانده‌نشده</string>
+    <string name="dashboard_auto">خودکار</string>
+    <string name="dashboard_vpn_lead">یک تونل را انتخاب کنید، یا همه را خاموش کنید.</string>
     <string name="dashboard_battery">باتری</string>
     <string name="dashboard_cellular">سلولار</string>
     <string name="dashboard_devices">دستگاه‌ها</string>
