@@ -181,18 +181,38 @@ pub fn nfc_set(body: &[u8]) -> (u16, Value) {
 
 pub fn mac_filter_get() -> (u16, Value) {
     let mode = ubus::uci_get("wireless.main_2g.macfilter").unwrap_or_default();
-    let (status, list) = call(
+    // Stock `#wireless_filter` pages `router_wireless_access_list` with
+    // start_id/end_id in windows of 10 beginning at 1. A zero start or a
+    // wider span makes this firmware answer "Command failed".
+    match ubus::call(
         "zwrt_router.api",
         "router_wireless_access_list",
-        &json!({"start_id": 0, "end_id": 64}),
-    );
-    if status != 200 && list["data"]["supported"] != true && list["ok"] != true {
-        return (status, list);
+        Some(&mac_filter_page().to_string()),
+    ) {
+        Ok(data) => {
+            let clients = data
+                .get("wireless_access_list_info")
+                .cloned()
+                .unwrap_or(json!([]));
+            (
+                200,
+                json!({"ok": true, "data": {"supported": true, "mode": mode, "clients": clients}}),
+            )
+        }
+        Err(_) => (
+            200,
+            json!({"ok": true, "data": {
+                "supported": false,
+                "reason": "Not supported on this firmware",
+                "mode": mode,
+            }}),
+        ),
     }
-    (
-        200,
-        json!({"ok": true, "data": {"mode": mode, "clients": list["data"]}}),
-    )
+}
+
+/// First page the stock MAC-filter list requests.
+pub fn mac_filter_page() -> Value {
+    json!({"start_id": 1, "end_id": 10})
 }
 
 pub fn mac_filter_set(body: &[u8]) -> (u16, Value) {
@@ -699,6 +719,11 @@ mod tests {
         assert_eq!(params["password"], "s3cret-value");
         let scrubbed = scrub("ubus failed s3cret-value", &secret_strings(&params));
         assert!(!scrubbed.contains("s3cret-value"));
+    }
+
+    #[test]
+    fn mac_filter_uses_the_stock_page_window() {
+        assert_eq!(mac_filter_page(), json!({"start_id": 1, "end_id": 10}));
     }
 
     #[test]

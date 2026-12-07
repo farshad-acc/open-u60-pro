@@ -102,7 +102,13 @@ fun StockToolsScreen(
                         })
                     }
                     OutlinedTextField(text, { text = it }, label = { Text("MAC") }, modifier = Modifier.fillMaxWidth())
-                    Button(onClick = { viewModel.run { putJSON("/api/wifi/mac-filter", mapOf("mode" to "deny", "mac" to text)) } }, Modifier.fillMaxWidth()) { Text("MAC filter") }
+                    Button(onClick = {
+                        viewModel.run {
+                            val data = getJSON("/api/wifi/mac-filter")
+                            if (data["supported"] == false) error("Not supported on this firmware")
+                            if (text.isNotBlank()) putJSON("/api/wifi/mac-filter", mapOf("mode" to "deny", "mac" to text)) else data
+                        }
+                    }, Modifier.fillMaxWidth()) { Text("MAC filter") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Mesh", Modifier.weight(1f))
                         Switch(checked = enabled, onCheckedChange = {

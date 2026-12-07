@@ -103,7 +103,7 @@ Pages on disk but not in the default nav: VoIP (`zwrt_voip_api`), mesh (`ezmesh`
 | WPS | `GET/POST /api/wifi/wps` | `zwrt_wlan.get_wps_status`, `zwrt_wlan.set` |
 | Channel | `GET/POST /api/wifi/channel` | `get_current_channel`, `start_ap_scan`, `set` |
 | NFC | `GET/PUT /api/wifi/nfc` | `zwrt_nfc.zwrt_nfc_wifi_get`, `zwrt_nfc_wifi_set` |
-| MAC filter | `GET/PUT /api/wifi/mac-filter` | `wireless.main_*.macfilter`, `router_wireless_access_list` |
+| MAC filter | `GET/PUT /api/wifi/mac-filter` | `wireless.main_2g.macfilter`; `router_wireless_access_list` with `start_id` 1 and `end_id` 10 |
 | Mesh | `GET/PUT /api/wifi/mesh` | `wireless.zte_mbb.mesh_onoff` |
 | DDNS | `GET/PUT /api/router/ddns` | `router_get_ddns`, `router_set_ddns` |
 | IP-MAC bind | `GET/PUT /api/router/bind` | `router_get_arptable`, `router_set_mac_ip_bind` |
