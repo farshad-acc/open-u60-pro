@@ -45,15 +45,19 @@ class VPNPassthroughViewModel @Inject constructor(
         }
     }
 
-    fun toggle(field: String, value: Boolean) {
+    fun toggle(value: Boolean) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.putJSON("/api/router/vpn", mapOf(field to if (value) "1" else "0"))
+                if (!_state.value.config.supported) {
+                    setError("Not supported on this firmware")
+                    return@launch
+                }
+                agentClient.putJSON("/api/router/vpn", mapOf("alg_sip_enable" to if (value) "1" else "0"))
                 _state.value = _state.value.copy(message = "Updated", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
-                if (authManager.reauthenticate()) toggle(field, value) else setError(e.message)
+                if (authManager.reauthenticate()) toggle(value) else setError(e.message)
             } catch (e: Exception) {
                 setError(e.message)
             }

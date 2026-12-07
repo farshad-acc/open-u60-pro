@@ -473,9 +473,8 @@ object QoSParser {
 // MARK: - VPN Passthrough
 
 data class VPNPassthroughConfig(
-    val l2tp: Boolean = false,
-    val pptp: Boolean = false,
-    val ipsec: Boolean = false,
+    val sipAlg: Boolean = false,
+    val supported: Boolean = true,
 ) {
     companion object {
         val empty = VPNPassthroughConfig()
@@ -485,9 +484,8 @@ data class VPNPassthroughConfig(
 object VPNPassthroughParser {
     fun parse(data: Map<String, Any?>): VPNPassthroughConfig {
         return VPNPassthroughConfig(
-            l2tp = DeviceParser.asBool(data["l2tp_passthrough"]),
-            pptp = DeviceParser.asBool(data["pptp_passthrough"]),
-            ipsec = DeviceParser.asBool(data["ipsec_passthrough"]),
+            sipAlg = DeviceParser.asBool(data["alg_sip_enable"]),
+            supported = data["supported"] as? Boolean ?: true,
         )
     }
 }

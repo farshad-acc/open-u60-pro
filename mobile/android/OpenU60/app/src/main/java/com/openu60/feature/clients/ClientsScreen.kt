@@ -1,5 +1,7 @@
 package com.openu60.feature.clients
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,7 +58,7 @@ fun ClientsScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("No devices found")
+                    Text(stringResource(R.string.t_no_devices_found_aa729739))
                 }
             } else {
                 LazyColumn(

@@ -58,6 +58,9 @@ mod calendar;
 #[path = "web/qr_decode.rs"]
 mod qr_decode;
 mod wifi;
+mod wifi_split;
+#[cfg(test)]
+mod android_contract;
 mod wifi_watchdog;
 mod wireguard;
 mod xray;
@@ -168,6 +171,7 @@ fn main() {
     state.tailscale.start_wan_watch(ts_wan_rx);
     state.ttl.start(ttl_wan_rx);
     state.wireguard.start(wireguard_wan_rx);
+    crate::wifi_split::boot(&state);
     state.xray.start(xray_wan_rx);
     state.ota.start();
     state.oos_policy.start(

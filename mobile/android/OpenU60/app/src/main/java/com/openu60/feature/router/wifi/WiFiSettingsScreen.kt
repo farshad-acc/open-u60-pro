@@ -1,5 +1,7 @@
 package com.openu60.feature.router.wifi
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,7 @@ fun WiFiSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("WiFi Settings") },
+                title = { Text(stringResource(R.string.t_wifi_settings_29bfa125)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -36,7 +38,7 @@ fun WiFiSettingsScreen(
                 },
                 actions = {
                     TextButton(onClick = { viewModel.save() }, enabled = !state.isLoading) {
-                        Text("Save")
+                        Text(stringResource(R.string.t_save_efc007a3))
                     }
                 },
             )
@@ -77,7 +79,7 @@ fun WiFiSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("WiFi", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_wifi_8f8ef948), fontWeight = FontWeight.Bold)
                         Switch(
                             checked = state.config.wifiOnOff,
                             onCheckedChange = { viewModel.updateConfig(state.config.copy(wifiOnOff = it)) },
@@ -179,16 +181,16 @@ private fun BandCard(
             ) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Disabled", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.t_disabled_f4f4473d), style = MaterialTheme.typography.bodySmall)
                     Spacer(modifier = Modifier.width(4.dp))
                     Switch(checked = disabled, onCheckedChange = onDisabledChange)
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedTextField(value = ssid, onValueChange = onSsidChange, label = { Text("SSID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = ssid, onValueChange = onSsidChange, label = { Text(stringResource(R.string.t_ssid_a5eb8eda)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = password, onValueChange = onPasswordChange, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = password, onValueChange = onPasswordChange, label = { Text(stringResource(R.string.t_password_8be3c943)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,7 +209,7 @@ private fun BandCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Hidden Network")
+                Text(stringResource(R.string.t_hidden_network_dea3c33b))
                 Switch(checked = hidden, onCheckedChange = onHiddenChange)
             }
         }

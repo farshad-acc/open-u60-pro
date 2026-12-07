@@ -49,6 +49,15 @@ fun DashboardScreen(
     val isMobileDataOff by viewModel.isMobileDataOff.collectAsState()
     val simPinRequired by viewModel.simPinRequired.collectAsState()
     val simPukRequired by viewModel.simPukRequired.collectAsState()
+    val splitEnabled by viewModel.splitEnabled.collectAsState()
+    val vpnSsid by viewModel.vpnSsid.collectAsState()
+    val directSsid by viewModel.directSsid.collectAsState()
+    val neverSleep by viewModel.neverSleep.collectAsState()
+    val splitMessage by viewModel.splitMessage.collectAsState()
+    var vpnName by remember(vpnSsid) { mutableStateOf(vpnSsid) }
+    var directName by remember(directSsid) { mutableStateOf(directSsid) }
+    var vpnKey by remember { mutableStateOf("") }
+    var directKey by remember { mutableStateOf("") }
 
     if (authState != AuthState.LOGGED_IN) {
         Box(
@@ -103,6 +112,35 @@ fun DashboardScreen(
                         modifier = Modifier.padding(16.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.two_wifi), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.two_wifi), modifier = Modifier.weight(1f))
+                        Switch(checked = splitEnabled, onCheckedChange = {
+                            viewModel.saveSplit(it, vpnName, directName, vpnKey, directKey)
+                        })
+                    }
+                    OutlinedTextField(value = vpnName, onValueChange = { vpnName = it }, label = { Text(stringResource(R.string.vpn_network)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = vpnKey, onValueChange = { vpnKey = it }, label = { Text(stringResource(R.string.vpn_password)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = directName, onValueChange = { directName = it }, label = { Text(stringResource(R.string.direct_network)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = directKey, onValueChange = { directKey = it }, label = { Text(stringResource(R.string.direct_password)) }, modifier = Modifier.fillMaxWidth())
+                    Button(onClick = { viewModel.saveSplit(splitEnabled, vpnName, directName, vpnKey, directKey) }) {
+                        Text(stringResource(R.string.t_save_efc007a3))
+                    }
+                    if (splitMessage != null) Text(splitMessage!!, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.auto_sleep), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.never_sleep), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = neverSleep, onCheckedChange = viewModel::setNeverSleep)
                 }
             }
 
@@ -275,7 +313,7 @@ fun DashboardScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("WiFi", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_wifi_8f8ef948), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         if (wifiStatus.ssid2g.isNotBlank() && !wifiStatus.radio2gDisabled) {
@@ -305,7 +343,7 @@ fun DashboardScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("WAN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_wan_329d58e8), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         if (wanIPv4.isNotBlank()) {
@@ -393,8 +431,7 @@ fun DashboardScreen(
                             )
                             if (nrSignal.sccCarriers.isNotEmpty()) {
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    "PCC",
+                                Text(stringResource(R.string.t_pcc_d13e13eb),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF2196F3),
@@ -411,8 +448,7 @@ fun DashboardScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    "SCC",
+                                Text(stringResource(R.string.t_scc_899bf6f7),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
@@ -471,8 +507,7 @@ fun DashboardScreen(
                             )
                             if (lteCaActive && !showNRBand) {
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    "PCC",
+                                Text(stringResource(R.string.t_pcc_d13e13eb),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF2196F3),
@@ -490,8 +525,7 @@ fun DashboardScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        "SCC",
+                                    Text(stringResource(R.string.t_scc_899bf6f7),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
@@ -519,7 +553,7 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column {
-                                Text("RSCP", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.t_rscp_ccced5c0), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     wcdmaSignal.rscp?.let { "${it.toInt()} dBm" } ?: "--",
                                     style = MaterialTheme.typography.titleMedium,
@@ -527,7 +561,7 @@ fun DashboardScreen(
                                 )
                             }
                             Column {
-                                Text("Ec/Io", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.t_ec_io_0f17baf5), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     wcdmaSignal.ecio?.let { "${it.toInt()} dB" } ?: "--",
                                     style = MaterialTheme.typography.titleMedium,

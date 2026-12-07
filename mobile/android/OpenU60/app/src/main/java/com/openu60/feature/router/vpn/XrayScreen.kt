@@ -1,5 +1,7 @@
 package com.openu60.feature.router.vpn
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,7 +46,7 @@ fun XrayScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("V2Ray / Xray") },
+                title = { Text(stringResource(R.string.t_v2ray_xray_6b81ee5e)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -68,7 +70,7 @@ fun XrayScreen(
                 state.message?.let { StatusCard(it, state.messageIsError) }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Proxy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_proxy_d1cea344), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(when {
                             state.running -> "Running"
                             state.enabled -> "Enabled, not running"
@@ -93,28 +95,27 @@ fun XrayScreen(
                     value = state.draft,
                     onValueChange = viewModel::updateDraft,
                     modifier = Modifier.fillMaxWidth().height(180.dp),
-                    label = { Text("Share link or Xray JSON") },
+                    label = { Text(stringResource(R.string.t_share_link_or_xray_json_58586f1c)) },
                     placeholder = { Text("vless://…  vmess://…  trojan://…  ss://…  or {\"outbounds\":…}") },
                 )
                 Button(
                     onClick = { viewModel.importConfig() },
                     enabled = !state.isLoading && state.draft.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Import") }
+                ) { Text(stringResource(R.string.t_import_d6fbc9d2)) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = { viewModel.setEnabled(true) },
                         enabled = !state.isLoading,
                         modifier = Modifier.weight(1f),
-                    ) { Text("Enable") }
+                    ) { Text(stringResource(R.string.t_enable_20063ad9)) }
                     OutlinedButton(
                         onClick = { viewModel.setEnabled(false) },
                         enabled = !state.isLoading,
                         modifier = Modifier.weight(1f),
-                    ) { Text("Disable") }
+                    ) { Text(stringResource(R.string.t_disable_9a7d4e06)) }
                 }
-                Text(
-                    "Paste a VLESS, VMess, Trojan or Shadowsocks link. The router runs xray-core and redirects LAN TCP. Private addresses, including carrier DNS, stay on the WAN. Place the aarch64 binary at /data/local/bin/xray. This is not the ALG passthrough page.",
+                Text(stringResource(R.string.t_paste_a_vless_vmess_troj_e845fe39),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

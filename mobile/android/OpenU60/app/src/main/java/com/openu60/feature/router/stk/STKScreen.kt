@@ -1,5 +1,7 @@
 package com.openu60.feature.router.stk
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,7 +27,7 @@ fun STKScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("STK / USSD") },
+                title = { Text(stringResource(R.string.t_stk_ussd_6d9895cc)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -61,13 +63,13 @@ fun STKScreen(
             // USSD Section
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("USSD", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.t_ussd_c3ec7e7e), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     OutlinedTextField(
                         value = state.ussdCode,
                         onValueChange = { viewModel.updateUssdCode(it) },
-                        label = { Text("USSD Code (e.g. *#06#)") },
+                        label = { Text(stringResource(R.string.t_ussd_code_e_g_06_e4c47b49)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
@@ -76,7 +78,7 @@ fun STKScreen(
                         onClick = { viewModel.sendUSSD() },
                         enabled = !state.isLoading && state.ussdCode.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Send USSD") }
+                    ) { Text(stringResource(R.string.t_send_ussd_eae3b65a)) }
 
                     if (state.showUssdResponse) {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -85,7 +87,7 @@ fun STKScreen(
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("Response", fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.t_response_6e617e4f), fontWeight = FontWeight.Medium)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(state.ussdResponse.response.ifBlank { state.ussdResponse.rawResponse })
 
@@ -94,7 +96,7 @@ fun STKScreen(
                                     OutlinedTextField(
                                         value = state.ussdReply,
                                         onValueChange = { viewModel.updateUssdReply(it) },
-                                        label = { Text("Reply") },
+                                        label = { Text(stringResource(R.string.t_reply_6c2bb735)) },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                     )
@@ -104,12 +106,12 @@ fun STKScreen(
                                             onClick = { viewModel.respondUSSD() },
                                             enabled = !state.isLoading && state.ussdReply.isNotBlank(),
                                             modifier = Modifier.weight(1f),
-                                        ) { Text("Reply") }
+                                        ) { Text(stringResource(R.string.t_reply_6c2bb735)) }
                                         OutlinedButton(
                                             onClick = { viewModel.cancelUSSD() },
                                             enabled = !state.isLoading,
                                             modifier = Modifier.weight(1f),
-                                        ) { Text("Cancel") }
+                                        ) { Text(stringResource(R.string.t_cancel_77dfd213)) }
                                     }
                                 }
                             }
@@ -132,7 +134,7 @@ fun STKScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             if (!state.stkRootMenu && state.stkType != "status") {
-                                TextButton(enabled = !state.isLoading && !state.stkBusy, onClick = { viewModel.goBackSTK() }) { Text("Back") }
+                                TextButton(enabled = !state.isLoading && !state.stkBusy, onClick = { viewModel.goBackSTK() }) { Text(stringResource(R.string.t_back_b52b36b7)) }
                             }
                         }
 
@@ -150,14 +152,14 @@ fun STKScreen(
                             if (state.stkYesNo) {
                                 Row {
                                     TextButton(enabled = !state.isLoading && !state.stkBusy,
-                                        onClick = { viewModel.respondSTK(true) }) { Text("Yes") }
+                                        onClick = { viewModel.respondSTK(true) }) { Text(stringResource(R.string.t_yes_5397e058)) }
                                     TextButton(enabled = !state.isLoading && !state.stkBusy,
-                                        onClick = { viewModel.respondSTK(false) }) { Text("No") }
+                                        onClick = { viewModel.respondSTK(false) }) { Text(stringResource(R.string.t_no_816c52fd)) }
                                 }
                             } else {
                                 OutlinedTextField(value = state.stkReply,
                                     onValueChange = viewModel::updateStkReply,
-                                    label = { Text("SIM response") },
+                                    label = { Text(stringResource(R.string.t_sim_response_ac5461f8)) },
                                     enabled = !state.isLoading && !state.stkBusy,
                                     visualTransformation = if (state.stkHidden)
                                         androidx.compose.ui.text.input.PasswordVisualTransformation()
@@ -169,19 +171,19 @@ fun STKScreen(
                                 )
                                 Text("Enter ${state.stkMin}–${state.stkMax} characters")
                                 TextButton(enabled = !state.isLoading && !state.stkBusy,
-                                    onClick = { viewModel.respondSTK() }) { Text("Send Response") }
+                                    onClick = { viewModel.respondSTK() }) { Text(stringResource(R.string.t_send_response_b50d1667)) }
                             }
                         } else if (state.stkType == "display") {
                             TextButton(enabled = !state.isLoading && !state.stkBusy,
-                                onClick = { viewModel.respondSTK() }) { Text("Continue") }
+                                onClick = { viewModel.respondSTK() }) { Text(stringResource(R.string.t_continue_2e026239)) }
                         }
                         if (!state.stkRootMenu && state.stkType != "status") {
                             TextButton(enabled = !state.isLoading && !state.stkBusy,
-                                onClick = { viewModel.cancelSTK() }) { Text("End SIM Session") }
+                                onClick = { viewModel.cancelSTK() }) { Text(stringResource(R.string.t_end_sim_session_5664cda2)) }
                         }
                         if (state.stkType == "status") {
                             TextButton(enabled = !state.isLoading && !state.stkBusy,
-                                onClick = { viewModel.loadSTKMenu() }) { Text("Reload SIM Menu") }
+                                onClick = { viewModel.loadSTKMenu() }) { Text(stringResource(R.string.t_reload_sim_menu_bf7141fc)) }
                         }
                         state.stkMenu.items.forEach { item ->
                             Card(

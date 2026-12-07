@@ -1,5 +1,7 @@
 package com.openu60.feature.router.mobilenetwork
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,7 @@ fun MobileNetworkScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mobile Network") },
+                title = { Text(stringResource(R.string.t_mobile_network_f928488d)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,8 +73,7 @@ fun MobileNetworkScreen(
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         ),
                     ) {
-                        Text(
-                            "The modem may not recover from airplane mode without a full reboot. This is a known firmware limitation.",
+                        Text(stringResource(R.string.t_the_modem_may_not_recove_c171fe81),
                             modifier = Modifier.padding(16.dp),
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
@@ -82,7 +83,7 @@ fun MobileNetworkScreen(
                 // Toggles
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Connection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_connection_6512ee15), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Row(
@@ -90,7 +91,7 @@ fun MobileNetworkScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Airplane Mode")
+                            Text(stringResource(R.string.t_airplane_mode_1f6bd4c6))
                             Switch(
                                 checked = state.airplaneModeEnabled,
                                 onCheckedChange = { viewModel.setAirplaneMode(it) },
@@ -103,7 +104,7 @@ fun MobileNetworkScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Mobile Data")
+                            Text(stringResource(R.string.t_mobile_data_56b4163d))
                             Switch(
                                 checked = state.config.isDataEnabled,
                                 onCheckedChange = { viewModel.setMobileData(it) },
@@ -116,7 +117,7 @@ fun MobileNetworkScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Roaming")
+                            Text(stringResource(R.string.t_roaming_d2ae3f76))
                             Switch(
                                 checked = state.config.isRoamingEnabled,
                                 onCheckedChange = {},
@@ -136,7 +137,7 @@ fun MobileNetworkScreen(
                 // Network scan
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Network Scan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_network_scan_1b7137f5), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Button(
@@ -147,9 +148,9 @@ fun MobileNetworkScreen(
                             if (state.isScanning) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Scanning...")
+                                Text(stringResource(R.string.t_scanning_bd5e8d69))
                             } else {
-                                Text("Scan Available Networks")
+                                Text(stringResource(R.string.t_scan_available_networks_c8a7ba31))
                             }
                         }
 

@@ -323,6 +323,21 @@ impl WireGuardManager {
         });
     }
 
+    /// Rebuild the tunnel after split-Wi-Fi routing changes. A disabled
+    /// tunnel is left down.
+    pub fn reapply(&self) -> Result<(), String> {
+        let config = self
+            .state
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .config
+            .clone();
+        if !config.enabled {
+            return Ok(());
+        }
+        self.apply_with_cache(&config)
+    }
+
     fn enabled(&self) -> bool {
         self.state
             .lock()
@@ -592,6 +607,11 @@ fn parse_ini(text: &str) -> Result<Config, String> {
         return Err("configuration is missing [Interface]".into());
     }
     config.validate()?;
+    for peer in &mut config.peers {
+        if peer.persistent_keepalive.is_none() {
+            peer.persistent_keepalive = Some(25);
+        }
+    }
     Ok(config)
 }
 
@@ -806,6 +826,7 @@ fn apply_tunnel(
         })?;
         delete_routes(previous);
         remove_dns_snippet_best_effort();
+        restore_lan_ipv6();
         return Ok(ApplyOutcome {
             dns_applied: false,
             dns_note: None,
@@ -865,6 +886,8 @@ fn apply_tunnel(
     if let Err(error) = install_bypass(&plan, wan.as_ref(), &mut Vec::new()) {
         eprintln!("[wireguard] carrier DNS bypass refresh failed: {error}");
     }
+    suppress_lan_ipv6();
+    prefer_never_sleep();
     match apply_dns_snippet(&config.dns) {
         Ok(DnsApply::Applied) => Ok(ApplyOutcome {
             dns_applied: true,
@@ -1218,7 +1241,10 @@ fn dnsmasq_server(server: &str) -> String {
 }
 
 fn dnsmasq_snippet(servers: &[String]) -> String {
-    let mut body = String::from("# managed by zte-agent wireguard\n");
+    let mut body = String::from("# managed by zte-agent wireguard\nfilter-AAAA\n");
+    if servers.is_empty() {
+        return body;
+    }
     for server in servers {
         body.push_str("server=");
         body.push_str(&dnsmasq_server(server.trim()));
@@ -1230,7 +1256,12 @@ fn dnsmasq_snippet(servers: &[String]) -> String {
 
 fn apply_dns_snippet(dns: &[String]) -> Result<DnsApply, String> {
     if dns.is_empty() {
-        remove_dns_snippet_best_effort();
+        if let Some(parent) = Path::new(WG_DNS_PATH).parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::write(WG_DNS_PATH, dnsmasq_snippet(dns))
+            .map_err(|error| format!("write WireGuard DNS: {error}"))?;
+        let _ = reload_dnsmasq();
         return Ok(DnsApply::Skipped);
     }
     if Path::new(DOH_DNS_PATH).exists() {
@@ -1250,6 +1281,60 @@ fn apply_dns_snippet(dns: &[String]) -> Result<DnsApply, String> {
         .map_err(|error| format!("write WireGuard DNS: {error}"))?;
     reload_dnsmasq()?;
     Ok(DnsApply::Applied)
+}
+
+const IPV6_STATE: &str = "/data/local/tmp/wireguard_ipv6.json";
+
+fn suppress_lan_ipv6() {
+    if Path::new(IPV6_STATE).exists() {
+        return;
+    }
+    let saved = serde_json::json!({
+        "ra": crate::ubus::uci_get("dhcp.lan.ra").unwrap_or_default(),
+        "dhcpv6": crate::ubus::uci_get("dhcp.lan.dhcpv6").unwrap_or_default(),
+    });
+    if fs::write(IPV6_STATE, saved.to_string()).is_err() {
+        return;
+    }
+    let _ = crate::ubus::uci_set_no_commit("dhcp.lan.ra", "disabled");
+    let _ = crate::ubus::uci_set_no_commit("dhcp.lan.dhcpv6", "disabled");
+    let _ = crate::ubus::uci_commit("dhcp");
+}
+
+fn restore_lan_ipv6() {
+    let Ok(text) = fs::read_to_string(IPV6_STATE) else {
+        return;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        let _ = fs::remove_file(IPV6_STATE);
+        return;
+    };
+    if let Some(ra) = value.get("ra").and_then(Value::as_str) {
+        if !ra.is_empty() {
+            let _ = crate::ubus::uci_set_no_commit("dhcp.lan.ra", ra);
+        }
+    }
+    if let Some(dhcpv6) = value.get("dhcpv6").and_then(Value::as_str) {
+        if !dhcpv6.is_empty() {
+            let _ = crate::ubus::uci_set_no_commit("dhcp.lan.dhcpv6", dhcpv6);
+        }
+    }
+    let _ = crate::ubus::uci_commit("dhcp");
+    let _ = fs::remove_file(IPV6_STATE);
+}
+
+fn prefer_never_sleep() {
+    let _ = crate::ubus::call(
+        "zwrt_zte_sleep_faw.wakelock",
+        "enableAutoSleep",
+        Some(r#"{"switch":false}"#),
+    );
+    let _ = crate::ubus::uci_set("zwrt_sleep.ztmp_switch.sleepSwitch", "0");
+    let _ = crate::ubus::call(
+        "zwrt_zte_sleep_faw.wakelock",
+        "set_ufi_sleep",
+        Some(r#"{"ufiSleepTime":"-1"}"#),
+    );
 }
 
 fn remove_dns_snippet_best_effort() {
@@ -1366,15 +1451,34 @@ fn configure_interface(config: &Config) -> Result<(), String> {
             } else {
                 "-6"
             };
-            run_required(
-                "ip",
-                &[
-                    family, "route", "replace", route, "dev", INTERFACE, "metric", "50",
-                ],
-            )?;
+            let mut args = vec![family, "route", "replace", route];
+            if let Some(table) = crate::wifi_split::tunnel_table() {
+                args.extend(["table", table]);
+            }
+            args.extend(["dev", INTERFACE, "metric", "50"]);
+            run_required("ip", &args)?;
         }
     }
+    pin_captive_portal_checks()?;
     install_firewall_rules()
+}
+
+fn pin_captive_portal_checks() -> Result<(), String> {
+    for host in ["connectivitycheck.gstatic.com", "www.google.com"] {
+        let Ok(addresses) = (host, 80).to_socket_addrs() else {
+            continue;
+        };
+        for address in addresses.filter(|address| address.is_ipv4()) {
+            let dest = format!("{}/32", address.ip());
+            let mut args = vec!["-4", "route", "replace", dest.as_str()];
+            if let Some(table) = crate::wifi_split::tunnel_table() {
+                args.extend(["table", table]);
+            }
+            args.extend(["dev", INTERFACE, "metric", "40"]);
+            let _ = run_required("ip", &args);
+        }
+    }
+    Ok(())
 }
 
 fn install_firewall_rules() -> Result<(), String> {
@@ -1629,6 +1733,13 @@ mod tests {
         format!(
             "[Interface]\nPrivateKey = {PRIVATE}\nAddress = 10.8.0.2/32\nDNS = 10.8.0.1\n\n[Peer]\nPublicKey = {PUBLIC}\nEndpoint = vpn.example.com:51820\nAllowedIPs = {allowed}\nPersistentKeepalive = 25\n"
         )
+    }
+
+    #[test]
+    fn missing_keepalive_defaults_to_25_seconds() {
+        let input = valid_config("10.8.0.0/24").replace("PersistentKeepalive = 25\n", "");
+        let config = parse_ini(&input).unwrap();
+        assert_eq!(config.peers[0].persistent_keepalive, Some(25));
     }
 
     #[test]

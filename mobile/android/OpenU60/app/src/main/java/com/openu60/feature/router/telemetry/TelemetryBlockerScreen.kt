@@ -1,5 +1,7 @@
 package com.openu60.feature.router.telemetry
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,7 @@ fun TelemetryBlockerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Telemetry Blocker") },
+                title = { Text(stringResource(R.string.t_telemetry_blocker_56ae322e)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -72,7 +74,7 @@ fun TelemetryBlockerScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Domain Filter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_domain_filter_bf691dcc), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggleFilter(it) })
                     }
                 }
@@ -84,19 +86,19 @@ fun TelemetryBlockerScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) {
-                    Text("Block All ZTE Telemetry")
+                    Text(stringResource(R.string.t_block_all_zte_telemetry_31dc67f9))
                 }
 
                 // Add domain
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Add Domain", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_add_domain_074977f6), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = state.newDomain,
                                 onValueChange = { viewModel.updateNewDomain(it) },
-                                label = { Text("Domain") },
+                                label = { Text(stringResource(R.string.t_domain_9b10914d)) },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                             )
@@ -104,7 +106,7 @@ fun TelemetryBlockerScreen(
                             Button(
                                 onClick = { viewModel.addRule(state.newDomain) },
                                 enabled = state.newDomain.isNotBlank() && !state.isLoading,
-                            ) { Text("Add") }
+                            ) { Text(stringResource(R.string.t_add_61cc55aa)) }
                         }
                     }
                 }
@@ -115,7 +117,7 @@ fun TelemetryBlockerScreen(
                         Text("Blocked Domains (${state.config.rules.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         if (state.config.rules.isEmpty()) {
-                            Text("No rules", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_no_rules_2850f8ae), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             state.config.rules.forEach { rule ->
                                 Row(

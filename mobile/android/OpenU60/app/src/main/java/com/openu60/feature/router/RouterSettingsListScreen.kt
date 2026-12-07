@@ -1,5 +1,7 @@
 package com.openu60.feature.router
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,7 +43,7 @@ fun RouterSettingsListScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Router Settings") })
+            TopAppBar(title = { Text(stringResource(R.string.t_router_settings_a282165d)) })
         },
     ) { padding ->
         Column(

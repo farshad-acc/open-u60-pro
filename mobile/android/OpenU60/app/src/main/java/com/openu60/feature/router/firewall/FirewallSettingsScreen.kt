@@ -1,5 +1,7 @@
 package com.openu60.feature.router.firewall
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +32,7 @@ fun FirewallSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Firewall") },
+                title = { Text(stringResource(R.string.t_firewall_499a2d45)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -70,7 +72,7 @@ fun FirewallSettingsScreen(
                 // Firewall toggles
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("General", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_general_9239ee2c), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         ToggleRow("Firewall", state.config.enabled) { viewModel.toggleFirewall(it) }
                         ToggleRow("NAT", state.config.nat) { viewModel.toggleNAT(it) }
@@ -81,7 +83,7 @@ fun FirewallSettingsScreen(
                 // Firewall level
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Firewall Level", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_firewall_level_d0425c15), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         listOf("low", "medium", "high").forEach { level ->
                             Row(
@@ -104,7 +106,7 @@ fun FirewallSettingsScreen(
                 var dmzHost by remember(state.config.dmzHost) { mutableStateOf(state.config.dmzHost) }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("DMZ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_dmz_138a224d), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         ToggleRow("DMZ Enabled", state.config.dmzEnabled) {
                             viewModel.setDMZ(it, dmzHost)
@@ -112,7 +114,7 @@ fun FirewallSettingsScreen(
                         OutlinedTextField(
                             value = dmzHost,
                             onValueChange = { dmzHost = it },
-                            label = { Text("DMZ Host IP") },
+                            label = { Text(stringResource(R.string.t_dmz_host_ip_f88c9388)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )
@@ -120,7 +122,7 @@ fun FirewallSettingsScreen(
                         Button(
                             onClick = { viewModel.setDMZ(state.config.dmzEnabled, dmzHost) },
                             enabled = !state.isLoading,
-                        ) { Text("Save DMZ") }
+                        ) { Text(stringResource(R.string.t_save_dmz_241b8e29)) }
                     }
                 }
 
@@ -132,13 +134,13 @@ fun FirewallSettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Port Forward Rules", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_port_forward_rules_f5b482a8), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             IconButton(onClick = { viewModel.showAddForm() }) {
                                 Icon(Icons.Default.Add, contentDescription = "Add rule")
                             }
                         }
                         if (state.portForwardRules.isEmpty()) {
-                            Text("No rules configured", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_no_rules_configured_342bd055), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             state.portForwardRules.forEach { rule ->
                                 Row(
@@ -204,8 +206,8 @@ private fun PortForwardFormInline(
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Add Port Forward Rule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text(stringResource(R.string.t_add_port_forward_rule_07b38f61), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.t_name_709a2322)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("tcp", "udp", "both").forEach { proto ->
                     FilterChip(
@@ -215,15 +217,15 @@ private fun PortForwardFormInline(
                     )
                 }
             }
-            OutlinedTextField(value = wanPort, onValueChange = { wanPort = it }, label = { Text("WAN Port") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(value = lanIP, onValueChange = { lanIP = it }, label = { Text("LAN IP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(value = lanPort, onValueChange = { lanPort = it }, label = { Text("LAN Port") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = wanPort, onValueChange = { wanPort = it }, label = { Text(stringResource(R.string.t_wan_port_bb68c9f9)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = lanIP, onValueChange = { lanIP = it }, label = { Text(stringResource(R.string.t_lan_ip_d8f96e54)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = lanPort, onValueChange = { lanPort = it }, label = { Text(stringResource(R.string.t_lan_port_5a751373)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { onSubmit(name, protocol, wanPort, lanIP, lanPort) },
                     enabled = !isLoading && name.isNotBlank() && wanPort.isNotBlank() && lanIP.isNotBlank() && lanPort.isNotBlank(),
-                ) { Text("Add") }
-                OutlinedButton(onClick = onCancel) { Text("Cancel") }
+                ) { Text(stringResource(R.string.t_add_61cc55aa)) }
+                OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.t_cancel_77dfd213)) }
             }
         }
     }

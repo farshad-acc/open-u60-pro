@@ -1,5 +1,7 @@
 package com.openu60.feature.router.schedule
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,7 @@ fun ScheduleRebootScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scheduled Reboot") },
+                title = { Text(stringResource(R.string.t_scheduled_reboot_cb2d80e2)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -72,7 +74,7 @@ fun ScheduleRebootScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Enable Scheduled Reboot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_enable_scheduled_reboot_378e108e), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Switch(
                             checked = state.config.enabled,
                             onCheckedChange = { viewModel.updateConfig(state.config.copy(enabled = it)) },
@@ -84,7 +86,7 @@ fun ScheduleRebootScreen(
                 var time by remember(state.config.time) { mutableStateOf(state.config.time) }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Reboot Time", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_reboot_time_32d50a2f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = time,
@@ -92,7 +94,7 @@ fun ScheduleRebootScreen(
                                 time = it
                                 viewModel.updateConfig(state.config.copy(time = it))
                             },
-                            label = { Text("Time (HH:MM)") },
+                            label = { Text(stringResource(R.string.t_time_hh_mm_ee5fc61b)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )
@@ -102,7 +104,7 @@ fun ScheduleRebootScreen(
                 // Days
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Days", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_days_f6bb0f46), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         val selectedDays = state.config.days.split(",").filter { it.isNotBlank() }.toSet()
                         ScheduleRebootConfig.dayOptions.forEach { (label, value) ->
@@ -129,7 +131,7 @@ fun ScheduleRebootScreen(
                     onClick = { viewModel.save() },
                     enabled = !state.isLoading,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.t_save_efc007a3)) }
             }
         }
     }

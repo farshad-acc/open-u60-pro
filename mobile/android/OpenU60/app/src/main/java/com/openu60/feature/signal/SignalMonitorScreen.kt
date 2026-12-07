@@ -1,5 +1,7 @@
 package com.openu60.feature.signal
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +28,7 @@ fun SignalMonitorScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Signal Monitor") })
+            TopAppBar(title = { Text(stringResource(R.string.t_signal_monitor_09a05655)) })
         },
     ) { padding ->
         if (authState != AuthState.LOGGED_IN) {
@@ -36,7 +38,7 @@ fun SignalMonitorScreen(
                     .padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Login required to monitor signal")
+                Text(stringResource(R.string.t_login_required_to_monito_2fc8784c))
             }
             return@Scaffold
         }
@@ -266,8 +268,7 @@ private fun SignalPanel(
 private fun RSRPHistoryCard(history: List<com.openu60.core.model.SignalSnapshot>) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "RSRP History",
+            Text(stringResource(R.string.t_rsrp_history_8b39b443),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -323,8 +324,7 @@ private fun SCCCarrierSection(carrier: com.openu60.core.model.LTECarrier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                "SCC",
+            Text(stringResource(R.string.t_scc_899bf6f7),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import javax.inject.Inject
 
 enum class DNSMode { AUTO, CUSTOM, DOH }
@@ -55,18 +56,20 @@ class DNSSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val dnsDeferred = async { agentClient.getJSON("/api/network/dns") }
-                val dohDeferred = async {
-                    try { agentClient.getJSON("/api/doh/status") } catch (_: Exception) { emptyMap() }
+                val dnsData = supervisorScope {
+                    async {
+                        try { agentClient.getJSON("/api/dns/status") } catch (e: Exception) { throw e }
+                    }.await()
                 }
-                val dnsData = dnsDeferred.await()
-                val dohData = dohDeferred.await()
                 val dnsConfig = DNSParser.parse(dnsData)
-                val dohStatus = if (dohData.isNotEmpty()) DoHParser.parse(dohData) else DoHStatus.empty
-                val mode = when {
-                    dohStatus.enabled -> DNSMode.DOH
-                    dnsConfig.isManual -> DNSMode.CUSTOM
-                    else -> DNSMode.AUTO
+                val dohStatus = DoHStatus(
+                    enabled = dnsData["proxy_running"] as? Boolean ?: dnsData["mode"] == "doh",
+                    upstreamUrl = dnsData["doh_url"] as? String ?: "",
+                )
+                val mode = when (dnsData["mode"] as? String) {
+                    "doh", "dot" -> DNSMode.DOH
+                    "manual" -> DNSMode.CUSTOM
+                    else -> if (dnsConfig.isManual) DNSMode.CUSTOM else DNSMode.AUTO
                 }
                 _state.value = _state.value.copy(
                     dnsConfig = dnsConfig,
@@ -87,19 +90,18 @@ class DNSSettingsViewModel @Inject constructor(
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
                 val c = _state.value.dnsConfig
-                val dnsMode = when (_state.value.dnsMode) {
-                    DNSMode.AUTO -> "auto"
+                val mode = when (_state.value.dnsMode) {
+                    DNSMode.AUTO -> "automatic"
                     DNSMode.CUSTOM -> "manual"
-                    DNSMode.DOH -> "manual"
+                    DNSMode.DOH -> "doh"
                 }
                 val params = mapOf(
-                    "dns_mode" to dnsMode,
-                    "prefer_dns_manual" to c.primaryDns,
-                    "standby_dns_manual" to c.secondaryDns,
-                    "ipv6_prefer_dns_manual" to c.ipv6PrimaryDns,
-                    "ipv6_standby_dns_manual" to c.ipv6SecondaryDns,
+                    "mode" to mode,
+                    "primary" to c.primaryDns,
+                    "secondary" to c.secondaryDns,
+                    "doh_url" to _state.value.dohStatus.upstreamUrl,
                 )
-                agentClient.putJSON("/api/network/dns", params)
+                agentClient.putJSON("/api/dns/apply", params)
                 _state.value = _state.value.copy(isLoading = false, message = "DNS settings saved", messageIsError = false)
             } catch (e: AgentError.Unauthorized) {
                 if (authManager.reauthenticate()) saveDNS() else setError(e.message)
@@ -113,7 +115,7 @@ class DNSSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.postJSON("/api/doh")
+                agentClient.postJSON("/api/doh/enable")
                 _state.value = _state.value.copy(
                     dohStatus = _state.value.dohStatus.copy(enabled = true),
                     isLoading = false,
@@ -132,7 +134,7 @@ class DNSSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.deleteJSON("/api/doh")
+                agentClient.postJSON("/api/doh/disable")
                 _state.value = _state.value.copy(
                     dohStatus = _state.value.dohStatus.copy(enabled = false),
                     isLoading = false,
@@ -151,7 +153,9 @@ class DNSSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val list = agentClient.getJSONArray("/api/doh/cache")
+                val data = agentClient.getJSON("/api/dns/cache")
+                @Suppress("UNCHECKED_CAST")
+                val list = (data["entries"] as? List<Map<String, Any?>>) ?: emptyList()
                 val entries = DoHParser.parseCacheEntries(list)
                 _state.value = _state.value.copy(cacheEntries = entries, isLoading = false)
             } catch (e: AgentError.Unauthorized) {

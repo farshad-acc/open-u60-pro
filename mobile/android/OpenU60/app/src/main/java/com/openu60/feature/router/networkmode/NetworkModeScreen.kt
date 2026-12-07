@@ -1,5 +1,7 @@
 package com.openu60.feature.router.networkmode
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,7 @@ fun NetworkModeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Network Mode") },
+                title = { Text(stringResource(R.string.t_network_mode_fe68dde8)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -67,7 +69,7 @@ fun NetworkModeScreen(
 
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Select Network Mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_select_network_mode_cec3c1bb), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(12.dp))
 
                         NetworkModeConfig.netSelectOptions.forEach { (label, value) ->

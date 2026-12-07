@@ -1,5 +1,7 @@
 package com.openu60.feature.sms
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,7 +47,7 @@ fun SMSListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Messages") },
+                title = { Text(stringResource(R.string.t_messages_f1702b46)) },
                 actions = {
                     IconButton(onClick = onNavigateToForwardConfig) {
                         Icon(Icons.Default.Settings, contentDescription = "Forwarding settings")
@@ -69,9 +71,9 @@ fun SMSListScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Login to view messages", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.t_login_to_view_messages_92a9798e), style = MaterialTheme.typography.bodyLarge)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = onNavigateToLogin) { Text("Login") }
+                    Button(onClick = onNavigateToLogin) { Text(stringResource(R.string.t_login_4e5a2893)) }
                 }
             }
             return@Scaffold
@@ -113,7 +115,7 @@ fun SMSListScreen(
 
                 if (conversations.isEmpty() && !isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No messages", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.t_no_messages_6f77506c), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -146,16 +148,16 @@ private fun ConversationItem(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete conversation?") },
+            title = { Text(stringResource(R.string.t_delete_conversation_7121a7a2)) },
             text = { Text("This will delete all ${conversation.messages.size} messages from ${conversation.number}.") },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
                     onDelete()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.t_delete_f6fdbe48), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.t_cancel_77dfd213)) }
             },
         )
     }

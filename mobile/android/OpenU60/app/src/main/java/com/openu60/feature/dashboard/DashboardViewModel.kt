@@ -10,7 +10,7 @@ import com.openu60.core.network.AuthState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +51,11 @@ class DashboardViewModel @Inject constructor(
     val isMobileDataOff = MutableStateFlow(false)
     val simPinRequired = MutableStateFlow(false)
     val simPukRequired = MutableStateFlow(false)
+    val splitEnabled = MutableStateFlow(false)
+    val vpnSsid = MutableStateFlow("_-Farshad-_")
+    val directSsid = MutableStateFlow("-Farshad-")
+    val neverSleep = MutableStateFlow(false)
+    val splitMessage = MutableStateFlow<String?>(null)
 
     // UI state
     val isLoading = MutableStateFlow(false)
@@ -103,7 +108,7 @@ class DashboardViewModel @Inject constructor(
         try {
             fetchSignal()
 
-            coroutineScope {
+            supervisorScope {
                 val batteryJob = async { fetchBattery() }
                 val thermalJob = async { fetchThermal() }
                 val trafficJob = async { fetchTraffic() }
@@ -114,6 +119,8 @@ class DashboardViewModel @Inject constructor(
                 val modemJob = async { fetchModemStatus() }
                 val dataJob = async { fetchMobileDataStatus() }
                 val simJob = async { fetchSimStatus() }
+                val splitJob = async { fetchSplit() }
+                val sleepJob = async { fetchSleep() }
 
                 batteryJob.await()
                 thermalJob.await()
@@ -125,6 +132,8 @@ class DashboardViewModel @Inject constructor(
                 modemJob.await()
                 dataJob.await()
                 simJob.await()
+                splitJob.await()
+                sleepJob.await()
             }
 
             lastUpdated.value = System.currentTimeMillis()
@@ -346,6 +355,59 @@ class DashboardViewModel @Inject constructor(
             simPukRequired.value = simStates.contains("PUK", ignoreCase = true)
                 || modemState.contains("SIM PUK", ignoreCase = true)
         } catch (_: Exception) {}
+    }
+
+    private suspend fun fetchSplit() {
+        try {
+            val data = client.getJSON("/api/wifi/split")
+            splitEnabled.value = data["enabled"] == true || data["configured"] == true
+            (data["vpn_ssid"] as? String)?.takeIf { it.isNotBlank() }?.let { vpnSsid.value = it }
+            (data["direct_ssid"] as? String)?.takeIf { it.isNotBlank() }?.let { directSsid.value = it }
+        } catch (_: Exception) {}
+    }
+
+    private suspend fun fetchSleep() {
+        try {
+            val data = client.getJSON("/api/device/auto-sleep")
+            val enabled = data["enabled"] == true || data["enabled"] == "1"
+            val timeout = data["timeout"]?.toString()
+            neverSleep.value = !enabled || timeout == "-1"
+        } catch (_: Exception) {}
+    }
+
+    fun setNeverSleep(on: Boolean) {
+        viewModelScope.launch {
+            try {
+                client.putJSON(
+                    "/api/device/auto-sleep",
+                    mapOf("enabled" to !on, "timeout" to if (on) "-1" else "10"),
+                )
+                neverSleep.value = on
+            } catch (e: Exception) {
+                error.value = e.message
+            }
+        }
+    }
+
+    fun saveSplit(enabled: Boolean, vpn: String, direct: String, vpnKey: String, directKey: String) {
+        viewModelScope.launch {
+            try {
+                val body = mutableMapOf<String, Any>(
+                    "enabled" to enabled,
+                    "vpn_ssid" to vpn,
+                    "direct_ssid" to direct,
+                )
+                if (vpnKey.isNotBlank()) body["vpn_key"] = vpnKey
+                if (directKey.isNotBlank()) body["direct_key"] = directKey
+                client.putJSON("/api/wifi/split", body)
+                splitEnabled.value = enabled
+                vpnSsid.value = vpn
+                directSsid.value = direct
+                splitMessage.value = null
+            } catch (e: Exception) {
+                splitMessage.value = e.message ?: "Not supported on this firmware"
+            }
+        }
     }
 
     override fun onCleared() {

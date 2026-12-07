@@ -1,5 +1,7 @@
 package com.openu60.feature.tools
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,7 @@ fun ToolsListScreen(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Tools") })
+            TopAppBar(title = { Text(stringResource(R.string.t_tools_4fa8cc86)) })
         },
     ) { padding ->
         Column(
@@ -44,8 +46,7 @@ fun ToolsListScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                "Network Tools",
+            Text(stringResource(R.string.t_network_tools_be4ab7ec),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -118,8 +119,7 @@ fun ToolsListScreen(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Config Tools",
+            Text(stringResource(R.string.t_config_tools_51ff3170),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -132,8 +132,7 @@ fun ToolsListScreen(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "ADB-Only Tools",
+            Text(stringResource(R.string.t_adb_only_tools_0379716f),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),

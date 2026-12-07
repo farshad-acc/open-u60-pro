@@ -28,6 +28,7 @@ fun SettingsScreen(
     val pollInterval by viewModel.pollInterval.collectAsState()
     val darkMode by viewModel.darkMode.collectAsState()
     val appFont by viewModel.appFont.collectAsState()
+    val language by viewModel.language.collectAsState()
 
     Scaffold(
         topBar = {
@@ -97,6 +98,13 @@ fun SettingsScreen(
                         ) {
                             Text(stringResource(R.string.action_login))
                         }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.forgetPassword() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.forget_password))
                     }
                 }
             }
@@ -180,6 +188,27 @@ fun SettingsScreen(
                 }
             }
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        stringResource(R.string.language),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    listOf("fa" to R.string.lang_fa, "en" to R.string.lang_en, "system" to R.string.lang_system).forEach { (code, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(selected = language == code, onClick = { viewModel.setLanguage(code) }, role = Role.RadioButton),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = language == code, onClick = { viewModel.setLanguage(code) })
+                            Text(stringResource(label))
+                        }
+                    }
+                }
+            }
+
             // About section
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -189,8 +218,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "OpenU60 v1.0.0",
+                    Text(stringResource(R.string.t_openu60_v1_0_0_1cecf394),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

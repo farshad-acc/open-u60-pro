@@ -180,7 +180,18 @@ class AgentClient @JvmOverloads constructor(
             when (response.code) {
                 in 200..299 -> responseBody
                 401 -> throw AgentError.Unauthorized()
-                else -> throw AgentError.ServerError(responseBody.ifEmpty { "HTTP ${response.code}" })
+                else -> {
+                    val friendly = if (
+                        response.code == 503 &&
+                        (responseBody.contains("Method not found", ignoreCase = true) ||
+                            responseBody.contains("unsupported", ignoreCase = true))
+                    ) {
+                        "Not supported on this firmware"
+                    } else {
+                        responseBody.ifEmpty { "HTTP ${response.code}" }
+                    }
+                    throw AgentError.ServerError(friendly)
+                }
             }
         } catch (e: AgentError) {
             throw e

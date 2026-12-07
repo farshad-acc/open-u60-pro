@@ -1,5 +1,7 @@
 package com.openu60.feature.sms.forward
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -95,7 +97,7 @@ fun SMSForwardRuleFormScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New Rule") },
+                title = { Text(stringResource(R.string.t_new_rule_ffe0d5fb)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -133,7 +135,7 @@ fun SMSForwardRuleFormScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Rule Name") },
+                label = { Text(stringResource(R.string.t_rule_name_3215b81c)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -141,7 +143,7 @@ fun SMSForwardRuleFormScreen(
             // Filter card
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Filter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.t_filter_d7decf1a), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     listOf(
@@ -168,7 +170,7 @@ fun SMSForwardRuleFormScreen(
                         OutlinedTextField(
                             value = senderPatterns,
                             onValueChange = { senderPatterns = it },
-                            label = { Text("Sender Patterns (comma-separated)") },
+                            label = { Text(stringResource(R.string.t_sender_patterns_comma_se_05414d48)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )
@@ -179,7 +181,7 @@ fun SMSForwardRuleFormScreen(
                         OutlinedTextField(
                             value = contentKeywords,
                             onValueChange = { contentKeywords = it },
-                            label = { Text("Keywords (comma-separated)") },
+                            label = { Text(stringResource(R.string.t_keywords_comma_separated_4772c39c)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                         )
@@ -190,7 +192,7 @@ fun SMSForwardRuleFormScreen(
             // Destination card
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Destination", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.t_destination_d4271349), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     ExposedDropdownMenuBox(
@@ -201,7 +203,7 @@ fun SMSForwardRuleFormScreen(
                             value = destLabels[destTypes.indexOf(destType)],
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Type") },
+                            label = { Text(stringResource(R.string.t_type_3deb7456)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = destExpanded) },
                             modifier = Modifier.fillMaxWidth().menuAnchor(),
                         )
@@ -228,7 +230,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = tgBotToken,
                                 onValueChange = { tgBotToken = it },
-                                label = { Text("Bot Token") },
+                                label = { Text(stringResource(R.string.t_bot_token_f447a0ba)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -236,7 +238,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = tgChatId,
                                 onValueChange = { tgChatId = it },
-                                label = { Text("Chat ID") },
+                                label = { Text(stringResource(R.string.t_chat_id_23d9584c)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -246,7 +248,7 @@ fun SMSForwardRuleFormScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Silent")
+                                Text(stringResource(R.string.t_silent_aa9330a1))
                                 Switch(checked = tgSilent, onCheckedChange = { tgSilent = it })
                             }
                         }
@@ -254,7 +256,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = webhookUrl,
                                 onValueChange = { webhookUrl = it },
-                                label = { Text("URL") },
+                                label = { Text(stringResource(R.string.t_url_0e2d9b07)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -267,7 +269,7 @@ fun SMSForwardRuleFormScreen(
                                     value = webhookMethod,
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Method") },
+                                    label = { Text(stringResource(R.string.t_method_88306943)) },
                                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = webhookMethodExpanded) },
                                     modifier = Modifier.fillMaxWidth().menuAnchor(),
                                 )
@@ -290,7 +292,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = webhookHeaders,
                                 onValueChange = { webhookHeaders = it },
-                                label = { Text("Headers (name:value per line)") },
+                                label = { Text(stringResource(R.string.t_headers_name_value_per_l_ee48972b)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 minLines = 2,
                                 maxLines = 5,
@@ -300,7 +302,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = smsNumber,
                                 onValueChange = { smsNumber = it },
-                                label = { Text("Forward Number") },
+                                label = { Text(stringResource(R.string.t_forward_number_63e39916)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -309,7 +311,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = ntfyUrl,
                                 onValueChange = { ntfyUrl = it },
-                                label = { Text("Server URL") },
+                                label = { Text(stringResource(R.string.t_server_url_1d5d1eff)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -317,7 +319,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = ntfyTopic,
                                 onValueChange = { ntfyTopic = it },
-                                label = { Text("Topic") },
+                                label = { Text(stringResource(R.string.t_topic_7e13bd17)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -325,7 +327,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = ntfyToken,
                                 onValueChange = { ntfyToken = it },
-                                label = { Text("Token (optional)") },
+                                label = { Text(stringResource(R.string.t_token_optional_35adcfd2)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -334,7 +336,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = discordUrl,
                                 onValueChange = { discordUrl = it },
-                                label = { Text("Webhook URL") },
+                                label = { Text(stringResource(R.string.t_webhook_url_fa7517b6)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -343,7 +345,7 @@ fun SMSForwardRuleFormScreen(
                             OutlinedTextField(
                                 value = slackUrl,
                                 onValueChange = { slackUrl = it },
-                                label = { Text("Webhook URL") },
+                                label = { Text(stringResource(R.string.t_webhook_url_fa7517b6)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -366,7 +368,7 @@ fun SMSForwardRuleFormScreen(
                     },
                     enabled = buildDestination() != null && !state.isLoading,
                     modifier = Modifier.weight(1f),
-                ) { Text("Test") }
+                ) { Text(stringResource(R.string.t_test_640ab2ba)) }
 
                 Button(
                     onClick = {
@@ -377,7 +379,7 @@ fun SMSForwardRuleFormScreen(
                     },
                     enabled = name.isNotBlank() && buildDestination() != null && !state.isLoading,
                     modifier = Modifier.weight(1f),
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.t_save_efc007a3)) }
             }
         }
     }

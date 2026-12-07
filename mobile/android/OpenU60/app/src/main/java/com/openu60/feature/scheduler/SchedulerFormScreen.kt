@@ -1,5 +1,7 @@
 package com.openu60.feature.scheduler
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,7 +35,7 @@ fun SchedulerFormScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New Scheduled Job") },
+                title = { Text(stringResource(R.string.t_new_scheduled_job_d09806f1)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -70,7 +72,7 @@ fun SchedulerFormScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Job Name") },
+                label = { Text(stringResource(R.string.t_job_name_1084122f)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -78,7 +80,7 @@ fun SchedulerFormScreen(
             // Action template
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Action", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.t_action_97c89a4d), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     ActionTemplate.entries.forEach { template ->
                         Row(
@@ -99,7 +101,7 @@ fun SchedulerFormScreen(
             // Schedule type
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Schedule", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.t_schedule_0a8adac9), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row {
                         listOf("recurring" to "Recurring", "once" to "One-time").forEach { (value, label) ->
@@ -121,7 +123,7 @@ fun SchedulerFormScreen(
                     OutlinedTextField(
                         value = scheduleTime,
                         onValueChange = { scheduleTime = it },
-                        label = { Text("Time (HH:MM)") },
+                        label = { Text(stringResource(R.string.t_time_hh_mm_ee5fc61b)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
@@ -153,7 +155,7 @@ fun SchedulerFormScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Restore After", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_restore_after_69f328d8), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Switch(checked = enableRestore, onCheckedChange = { enableRestore = it })
                         }
                         if (enableRestore) {
@@ -161,7 +163,7 @@ fun SchedulerFormScreen(
                             OutlinedTextField(
                                 value = restoreTime,
                                 onValueChange = { restoreTime = it },
-                                label = { Text("Restore Time (HH:MM)") },
+                                label = { Text(stringResource(R.string.t_restore_time_hh_mm_ee89cce2)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -185,7 +187,7 @@ fun SchedulerFormScreen(
                 },
                 enabled = name.isNotBlank() && !state.isLoading,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Create Job") }
+            ) { Text(stringResource(R.string.t_create_job_abccebe3)) }
         }
     }
 }

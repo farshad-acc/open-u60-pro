@@ -303,6 +303,8 @@ fn route_inner(method: &Method, path: &str, state: &AppState, body: &[u8]) -> (u
         (&Method::Put, "/api/device/fast-boot") => device_ext::device_fast_boot_set(state, body),
         (&Method::Get, "/api/device/auto-sleep") => device_ext::device_auto_sleep_get(state),
         (&Method::Put, "/api/device/auto-sleep") => device_ext::device_auto_sleep_set(state, body),
+        (&Method::Get, "/api/device/schedule-reboot") => scheduler::schedule_reboot_get(state),
+        (&Method::Put, "/api/device/schedule-reboot") => scheduler::schedule_reboot_set(state, body),
         // System — process monitor
         (&Method::Get, "/api/system/top") => handlers::system_top(state),
         (&Method::Post, "/api/system/kill-bloat") => handlers::system_kill_bloat(state, body),
@@ -311,6 +313,8 @@ fn route_inner(method: &Method, path: &str, state: &AppState, body: &[u8]) -> (u
         (&Method::Put, "/api/wifi/settings") => wifi::wifi_set(state, body),
         (&Method::Get, "/api/wifi/guest") => wifi::guest_status(state),
         (&Method::Put, "/api/wifi/guest") => wifi::guest_set(state, body),
+        (&Method::Get, "/api/wifi/split") => crate::wifi_split::status(state),
+        (&Method::Put, "/api/wifi/split") => crate::wifi_split::update(state, body),
         // Modem
         (&Method::Get, "/api/data-usage") => data_usage::get(state),
         (&Method::Put, "/api/data-usage/limit") => data_usage::set_limit(state, body),

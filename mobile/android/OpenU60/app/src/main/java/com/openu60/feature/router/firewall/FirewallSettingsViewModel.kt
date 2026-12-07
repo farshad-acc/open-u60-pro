@@ -2,6 +2,7 @@ package com.openu60.feature.router.firewall
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.openu60.core.model.DeviceParser
 import com.openu60.core.model.FirewallConfig
 import com.openu60.core.model.FirewallParser
 import com.openu60.core.model.PortForwardRule
@@ -37,10 +38,13 @@ class FirewallSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val configData = agentClient.getJSON("/api/firewall/config")
-                val config = FirewallParser.parseConfig(configData)
-
-                val pfData = agentClient.getJSON("/api/firewall/port-forward")
+                val configData = agentClient.getJSON("/api/router/firewall")
+                var config = FirewallParser.parseConfig(configData)
+                val upnp = runCatching { agentClient.getJSON("/api/router/firewall/upnp") }.getOrNull()
+                if (upnp != null) {
+                    config = config.copy(upnpSupported = upnp["supported"] as? Boolean ?: true, upnp = DeviceParser.asBool(upnp["upnp_switch"] ?: upnp["enable_upnp"]))
+                }
+                val pfData = agentClient.getJSON("/api/router/firewall/port-forward")
                 val rules = FirewallParser.parsePortForwardRules(pfData)
 
                 _state.value = _state.value.copy(config = config, portForwardRules = rules, isLoading = false)
@@ -68,12 +72,13 @@ class FirewallSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.postJSON("/api/firewall/port-forward", mapOf(
-                    "name" to name,
-                    "protocol" to protocol,
-                    "wan_port" to wanPort,
-                    "lan_ip" to lanIP,
-                    "lan_port" to lanPort,
+                agentClient.postJSON("/api/router/firewall/port-forward", mapOf(
+                    "action" to "add",
+                    "comment" to name,
+                    "proto" to protocol,
+                    "src_dport" to wanPort,
+                    "dest_ip" to lanIP,
+                    "dest_port" to lanPort,
                     "enabled" to if (enabled) "1" else "0",
                 ))
                 _state.value = _state.value.copy(
@@ -95,7 +100,11 @@ class FirewallSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.deleteJSON("/api/firewall/port-forward", mapOf("id" to id))
+                agentClient.postJSON("/api/router/firewall/port-forward", mapOf(
+                    "action" to "delete",
+                    "id" to id,
+                    "section_id" to id,
+                ))
                 _state.value = _state.value.copy(message = "Rule deleted", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
@@ -118,7 +127,26 @@ class FirewallSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.putJSON("/api/firewall/config", params)
+                when {
+                    params.containsKey("firewall_switch") ->
+                        agentClient.putJSON("/api/router/firewall/switch", mapOf("enable" to params["firewall_switch"]))
+                    params.containsKey("nat_switch") ->
+                        agentClient.putJSON("/api/router/firewall/nat", mapOf("enable" to params["nat_switch"]))
+                    params.containsKey("upnp_switch") -> {
+                        val data = agentClient.putJSON("/api/router/firewall/upnp", mapOf("upnp_switch" to params["upnp_switch"], "enable_upnp" to params["upnp_switch"]))
+                        if (data["supported"] == false || data["reason"] == "unsupported") {
+                            setError("Not supported on this firmware")
+                            return@launch
+                        }
+                    }
+                    params.containsKey("port_forward_switch") ->
+                        agentClient.putJSON("/api/router/firewall/port-forward/switch", mapOf("portforward_enable" to params["port_forward_switch"]))
+                    params.containsKey("firewall_level") ->
+                        agentClient.putJSON("/api/router/firewall/level", mapOf("level" to params["firewall_level"]))
+                    params.containsKey("dmz_enabled") ->
+                        agentClient.putJSON("/api/router/firewall/dmz", mapOf("dmz_enable" to params["dmz_enabled"], "dmz_ip" to params["dmz_ip"]))
+                    else -> setError("Nothing to update")
+                }
                 _state.value = _state.value.copy(message = "Settings updated", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {

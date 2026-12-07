@@ -1,5 +1,7 @@
 package com.openu60.feature.router.signaldetect
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +29,7 @@ fun SignalDetectScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Signal Detect") },
+                title = { Text(stringResource(R.string.t_signal_detect_dccc5844)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,7 +73,7 @@ fun SignalDetectScreen(
                             onClick = { viewModel.startDetect() },
                             enabled = !state.isLoading && !state.status.running,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Start Signal Scan") }
+                        ) { Text(stringResource(R.string.t_start_signal_scan_64bccb19)) }
 
                         if (state.status.running) {
                             Spacer(modifier = Modifier.height(8.dp))

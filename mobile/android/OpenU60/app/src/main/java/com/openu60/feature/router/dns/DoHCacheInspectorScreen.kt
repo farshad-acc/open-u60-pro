@@ -1,5 +1,7 @@
 package com.openu60.feature.router.dns
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +29,7 @@ fun DoHCacheInspectorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("DoH Cache") },
+                title = { Text(stringResource(R.string.t_doh_cache_e32be2e8)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -61,7 +63,7 @@ fun DoHCacheInspectorScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("No cache entries", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.t_no_cache_entries_4e04175e), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(

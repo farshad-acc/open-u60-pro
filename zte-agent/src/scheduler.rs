@@ -119,12 +119,8 @@ fn validate_time(s: &str) -> Result<(), String> {
     if parts.len() != 2 {
         return Err("time must be HH:MM".into());
     }
-    let h: u8 = parts[0]
-        .parse()
-        .map_err(|_| "invalid hour".to_string())?;
-    let m: u8 = parts[1]
-        .parse()
-        .map_err(|_| "invalid minute".to_string())?;
+    let h: u8 = parts[0].parse().map_err(|_| "invalid hour".to_string())?;
+    let m: u8 = parts[1].parse().map_err(|_| "invalid minute".to_string())?;
     if h > 23 {
         return Err("hour must be 0-23".into());
     }
@@ -245,10 +241,7 @@ impl Scheduler {
                 match &job.schedule {
                     Schedule::Recurring { time, days } => {
                         if *time == now_hm && days.contains(&dow) {
-                            let guard = job
-                                .last_run
-                                .map(|lr| now_ts - lr > 60)
-                                .unwrap_or(true);
+                            let guard = job.last_run.map(|lr| now_ts - lr > 60).unwrap_or(true);
                             if guard {
                                 let body = action_body(&job.action.body);
                                 pending.push(PendingAction {
@@ -283,10 +276,7 @@ impl Scheduler {
                             (Some(_), None) => true,
                             _ => false,
                         };
-                        let guard = job
-                            .last_restore
-                            .map(|lr| now_ts - lr > 60)
-                            .unwrap_or(true);
+                        let guard = job.last_restore.map(|lr| now_ts - lr > 60).unwrap_or(true);
                         if should_restore && guard {
                             let body = action_body(&restore.body);
                             pending.push(PendingAction {
@@ -381,7 +371,12 @@ struct CreateJobRequest {
 pub fn jobs_create(state: &AppState, body: &[u8]) -> (u16, Value) {
     let req: CreateJobRequest = match serde_json::from_slice(body) {
         Ok(v) => v,
-        Err(e) => return (400, json!({"ok": false, "error": format!("invalid JSON: {e}")})),
+        Err(e) => {
+            return (
+                400,
+                json!({"ok": false, "error": format!("invalid JSON: {e}")}),
+            )
+        }
     };
 
     if let Err(e) = validate_job(&req.action, &req.schedule, &req.restore) {
@@ -427,7 +422,12 @@ struct UpdateJobRequest {
 pub fn jobs_update(state: &AppState, body: &[u8]) -> (u16, Value) {
     let req: UpdateJobRequest = match serde_json::from_slice(body) {
         Ok(v) => v,
-        Err(e) => return (400, json!({"ok": false, "error": format!("invalid JSON: {e}")})),
+        Err(e) => {
+            return (
+                400,
+                json!({"ok": false, "error": format!("invalid JSON: {e}")}),
+            )
+        }
     };
 
     if let Err(e) = validate_job(&req.action, &req.schedule, &req.restore) {
@@ -486,7 +486,12 @@ pub fn jobs_toggle(state: &AppState, body: &[u8]) -> (u16, Value) {
     };
     let enabled = match parsed["enabled"].as_bool() {
         Some(e) => e,
-        None => return (400, json!({"ok": false, "error": "missing 'enabled' field"})),
+        None => {
+            return (
+                400,
+                json!({"ok": false, "error": "missing 'enabled' field"}),
+            )
+        }
     };
 
     let mut data = state.scheduler.data.lock().unwrap();
@@ -500,6 +505,122 @@ pub fn jobs_toggle(state: &AppState, body: &[u8]) -> (u16, Value) {
     save(&data);
     state.scheduler.changed.notify_all();
     (200, result)
+}
+
+const REBOOT_JOB: &str = "openu60-scheduled-reboot";
+
+pub fn schedule_reboot_get(state: &AppState) -> (u16, Value) {
+    let data = state
+        .scheduler
+        .data
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let Some(job) = data.jobs.iter().find(|job| job.name == REBOOT_JOB) else {
+        return (
+            200,
+            json!({"ok": true, "data": {"auto_reboot_enable": "0", "auto_reboot_time": "03:00", "auto_reboot_days": ""}}),
+        );
+    };
+    let (time, days) = match &job.schedule {
+        Schedule::Recurring { time, days } => (
+            time.clone(),
+            days.iter()
+                .map(|day| app_day_code(*day))
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+        Schedule::Once { .. } => ("03:00".into(), String::new()),
+    };
+    (
+        200,
+        json!({"ok": true, "data": {
+            "auto_reboot_enable": if job.enabled { "1" } else { "0" },
+            "auto_reboot_time": time,
+            "auto_reboot_days": days,
+        }}),
+    )
+}
+
+pub fn schedule_reboot_set(state: &AppState, body: &[u8]) -> (u16, Value) {
+    let parsed: Value = match serde_json::from_slice(body) {
+        Ok(value) => value,
+        Err(_) => return (400, json!({"ok": false, "error": "invalid JSON"})),
+    };
+    let enabled = parsed["auto_reboot_enable"].as_str().unwrap_or("0") == "1"
+        || parsed["auto_reboot_enable"].as_bool() == Some(true);
+    let time = parsed["auto_reboot_time"]
+        .as_str()
+        .unwrap_or("03:00")
+        .to_string();
+    if let Err(error) = validate_time(&time) {
+        return (400, json!({"ok": false, "error": error}));
+    }
+    let days = parse_reboot_days(parsed["auto_reboot_days"].as_str().unwrap_or(""));
+    if days.is_empty() && enabled {
+        return (
+            400,
+            json!({"ok": false, "error": "choose at least one day"}),
+        );
+    }
+    let mut data = state
+        .scheduler
+        .data
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    data.jobs.retain(|job| job.name != REBOOT_JOB);
+    if enabled {
+        let (now_ts, _, _, _) = now_local();
+        let next_id = data.jobs.iter().map(|job| job.id).max().unwrap_or(0) + 1;
+        data.jobs.push(Job {
+            id: next_id,
+            name: REBOOT_JOB.into(),
+            enabled: true,
+            schedule: Schedule::Recurring { time, days },
+            action: Action {
+                method: "POST".into(),
+                path: "/api/device/reboot".into(),
+                body: None,
+            },
+            restore: None,
+            last_run: None,
+            last_status: None,
+            last_error: None,
+            last_restore: None,
+            created_at: now_ts,
+        });
+    }
+    save(&data);
+    state.scheduler.changed.notify_all();
+    drop(data);
+    schedule_reboot_get(state)
+}
+
+fn app_day_code(day: u8) -> &'static str {
+    match day {
+        0 => "1",
+        1 => "2",
+        2 => "3",
+        3 => "4",
+        4 => "5",
+        5 => "6",
+        _ => "0",
+    }
+}
+
+fn parse_reboot_days(raw: &str) -> Vec<u8> {
+    raw.split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|part| !part.is_empty())
+        .filter_map(|part| match part.to_ascii_lowercase().as_str() {
+            "mon" | "1" => Some(0),
+            "tue" | "2" => Some(1),
+            "wed" | "3" => Some(2),
+            "thu" | "4" => Some(3),
+            "fri" | "5" => Some(4),
+            "sat" | "6" => Some(5),
+            "sun" | "0" | "7" => Some(6),
+            other => other.parse::<u8>().ok().filter(|day| *day <= 6),
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,5 +1,7 @@
 package com.openu60.feature.tools.atterminal
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -48,7 +50,7 @@ fun ATTerminalScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("AT Terminal")
+                        Text(stringResource(R.string.t_at_terminal_75cd0d7b))
                         if (state.portName != null) {
                             Text(
                                 state.portName!!,
@@ -107,7 +109,7 @@ fun ATTerminalScreen(
                         OutlinedTextField(
                             value = state.currentCommand,
                             onValueChange = { viewModel.setCommand(it) },
-                            placeholder = { Text("AT command...") },
+                            placeholder = { Text(stringResource(R.string.t_at_command_6cdae4de)) },
                             singleLine = true,
                             textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
                             modifier = Modifier.weight(1f),
@@ -167,13 +169,11 @@ fun ATTerminalScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "No commands sent yet",
+                    Text(stringResource(R.string.t_no_commands_sent_yet_53c27b69),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(
-                        "Tap a quick command or type one below",
+                    Text(stringResource(R.string.t_tap_a_quick_command_or_t_04c163ba),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -193,7 +193,7 @@ fun ATTerminalScreen(
                         entry = entry,
                         onLongPress = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("AT Response", entry.response))
+                            clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.t_at_response_f50ad8d0), entry.response))
                             Toast.makeText(context, "Response copied", Toast.LENGTH_SHORT).show()
                         },
                     )
@@ -206,7 +206,7 @@ fun ATTerminalScreen(
     if (state.showDangerConfirm) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissDangerConfirm() },
-            title = { Text("Dangerous Command") },
+            title = { Text(stringResource(R.string.t_dangerous_command_13707a55)) },
             text = {
                 Text("\"${state.pendingDangerousCommand}\" may disable the modem, reset settings, or disconnect the network. Are you sure?")
             },
@@ -217,12 +217,12 @@ fun ATTerminalScreen(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Text("Send Anyway")
+                    Text(stringResource(R.string.t_send_anyway_f40e05be))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissDangerConfirm() }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.t_cancel_77dfd213))
                 }
             },
         )

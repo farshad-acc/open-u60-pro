@@ -12,7 +12,7 @@ data class DNSConfig(
     val ipv6SecondaryDns: String = "",
     val ipv6DnsMode: String = "",
 ) {
-    val isManual: Boolean get() = wanDnsMode == "manual"
+    val isManual: Boolean get() = wanDnsMode == "manual" || wanDnsMode == "custom"
 
     companion object {
         val empty = DNSConfig()
@@ -22,9 +22,9 @@ data class DNSConfig(
 object DNSParser {
     fun parse(data: Map<String, Any?>): DNSConfig {
         return DNSConfig(
-            wanDnsMode = data["dns_mode"] as? String ?: "",
-            primaryDns = data["prefer_dns_manual"] as? String ?: "",
-            secondaryDns = data["standby_dns_manual"] as? String ?: "",
+            wanDnsMode = data["mode"] as? String ?: data["dns_mode"] as? String ?: "",
+            primaryDns = data["primary"] as? String ?: data["prefer_dns_manual"] as? String ?: "",
+            secondaryDns = data["secondary"] as? String ?: data["standby_dns_manual"] as? String ?: "",
             ipv6PrimaryDns = data["ipv6_prefer_dns_manual"] as? String ?: "",
             ipv6SecondaryDns = data["ipv6_standby_dns_manual"] as? String ?: "",
             ipv6DnsMode = data["ipv6_dns_mode"] as? String ?: "",
@@ -42,6 +42,8 @@ data class FirewallConfig(
     val level: String = "medium",
     val wanPingFilter: Boolean = false,
     val portForwardEnabled: Boolean = false,
+    val upnp: Boolean = false,
+    val upnpSupported: Boolean = true,
 ) {
     companion object {
         val empty = FirewallConfig()
@@ -72,13 +74,14 @@ data class FilterRule(
 object FirewallParser {
     fun parseConfig(data: Map<String, Any?>): FirewallConfig {
         return FirewallConfig(
-            enabled = DeviceParser.asBool(data["firewall_switch"]),
-            nat = DeviceParser.asBool(data["nat_switch"]),
-            dmzEnabled = DeviceParser.asBool(data["dmz_enabled"]),
+            enabled = DeviceParser.asBool(data["firewall_enable"] ?: data["firewall_switch"]),
+            nat = DeviceParser.asBool(data["nat_enable"] ?: data["nat_switch"]),
+            dmzEnabled = DeviceParser.asBool(data["dmz_enable"] ?: data["dmz_enabled"]),
             dmzHost = data["dmz_ip"] as? String ?: "",
-            level = data["firewall_level"] as? String ?: "medium",
-            wanPingFilter = DeviceParser.asBool(data["wan_ping_filter"]),
-            portForwardEnabled = DeviceParser.asBool(data["port_forward_switch"]),
+            level = (data["level"] ?: data["firewall_level"]) as? String ?: "medium",
+            wanPingFilter = DeviceParser.asBool(data["wan_ping_enable"] ?: data["wan_ping_filter"]),
+            portForwardEnabled = DeviceParser.asBool(data["portforward_enable"] ?: data["port_forward_switch"]),
+            upnpSupported = data["supported"] as? Boolean ?: true,
         )
     }
 
@@ -87,12 +90,12 @@ object FirewallParser {
         return rules.mapIndexed { index, item ->
             val rule = item as? Map<*, *> ?: return@mapIndexed null
             PortForwardRule(
-                id = rule["id"] as? String ?: "$index",
-                name = rule["name"] as? String ?: "",
-                protocol = rule["protocol"] as? String ?: "",
-                wanPort = rule["wan_port"] as? String ?: "",
-                lanIP = rule["lan_ip"] as? String ?: "",
-                lanPort = rule["lan_port"] as? String ?: "",
+                id = (rule["section_id"] ?: rule["id"])?.toString() ?: "$index",
+                name = rule["comment"] as? String ?: rule["name"] as? String ?: "",
+                protocol = rule["proto"] as? String ?: rule["protocol"] as? String ?: "",
+                wanPort = rule["src_dport"] as? String ?: rule["wan_port"] as? String ?: "",
+                lanIP = rule["dest_ip"] as? String ?: rule["lan_ip"] as? String ?: "",
+                lanPort = rule["dest_port"] as? String ?: rule["lan_port"] as? String ?: "",
                 enabled = DeviceParser.asBool(rule["enabled"]),
             )
         }.filterNotNull()

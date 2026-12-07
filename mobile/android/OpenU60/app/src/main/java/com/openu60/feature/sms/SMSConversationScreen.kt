@@ -1,5 +1,7 @@
 package com.openu60.feature.sms
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -83,7 +85,7 @@ fun SMSConversationScreen(
                         value = messageText,
                         onValueChange = { messageText = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Message") },
+                        placeholder = { Text(stringResource(R.string.t_message_68f4145f)) },
                         maxLines = 4,
                     )
                     Spacer(modifier = Modifier.width(8.dp))

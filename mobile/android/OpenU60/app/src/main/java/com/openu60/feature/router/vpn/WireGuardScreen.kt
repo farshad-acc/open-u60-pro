@@ -1,5 +1,7 @@
 package com.openu60.feature.router.vpn
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +47,7 @@ fun WireGuardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("WireGuard") },
+                title = { Text(stringResource(R.string.t_wireguard_5edc9fed)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,7 +73,7 @@ fun WireGuardScreen(
                 }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Tunnel", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_tunnel_6477fa50), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(if (state.active) "Active" else if (state.enabled) "Enabled, not up" else "Off")
                         Text("DNS applied: ${if (state.dnsApplied) "yes" else "no"}", style = MaterialTheme.typography.bodySmall)
                         state.dnsNote?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -90,28 +92,27 @@ fun WireGuardScreen(
                     value = state.draft,
                     onValueChange = viewModel::updateDraft,
                     modifier = Modifier.fillMaxWidth().height(180.dp),
-                    label = { Text("WireGuard config") },
+                    label = { Text(stringResource(R.string.t_wireguard_config_ec8c2e1c)) },
                     placeholder = { Text("[Interface]\nPrivateKey = …\n\n[Peer]\nEndpoint = …") },
                 )
                 Button(
                     onClick = { viewModel.importConfig() },
                     enabled = !state.isLoading && state.draft.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Import") }
+                ) { Text(stringResource(R.string.t_import_d6fbc9d2)) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = { viewModel.setEnabled(true) },
                         enabled = !state.isLoading,
                         modifier = Modifier.weight(1f),
-                    ) { Text("Enable") }
+                    ) { Text(stringResource(R.string.t_enable_20063ad9)) }
                     OutlinedButton(
                         onClick = { viewModel.setEnabled(false) },
                         enabled = !state.isLoading,
                         modifier = Modifier.weight(1f),
-                    ) { Text("Disable") }
+                    ) { Text(stringResource(R.string.t_disable_9a7d4e06)) }
                 }
-                Text(
-                    "The router keeps carrier DNS reachable and retries a failed reconnect on its own.",
+                Text(stringResource(R.string.t_the_router_keeps_carrier_c7609dc2),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

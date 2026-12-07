@@ -1,5 +1,7 @@
 package com.openu60.feature.tools.speedtest
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -33,7 +35,7 @@ fun SpeedTestScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Speed Test") },
+                title = { Text(stringResource(R.string.t_speed_test_5a4882bc)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -108,8 +110,7 @@ fun SpeedTestScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Text(
-                            "Mbps",
+                        Text(stringResource(R.string.t_mbps_576c9b59),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -190,7 +191,7 @@ private fun ServerPicker(
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
-            label = { Text("Server") },
+            label = { Text(stringResource(R.string.t_server_cb0cb170)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(),
         )
@@ -221,7 +222,7 @@ private fun ResultsSection(state: SpeedTestState) {
     // Ping / Jitter
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Latency", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.t_latency_3e399725), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ResultValue(label = "Ping", value = state.pingMs?.let { String.format("%.1f ms", it) } ?: "--")
@@ -233,7 +234,7 @@ private fun ResultsSection(state: SpeedTestState) {
     // Download
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Download", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.t_download_a479c9c3), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ResultValue(
@@ -251,7 +252,7 @@ private fun ResultsSection(state: SpeedTestState) {
     // Upload
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Upload", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.t_upload_8bdf057f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ResultValue(

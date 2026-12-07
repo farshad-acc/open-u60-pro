@@ -1,5 +1,7 @@
 package com.openu60.feature.router.esim
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import android.text.format.Formatter
 import java.text.DateFormat
 import java.util.Date
@@ -63,7 +65,7 @@ fun RouterESimScreen(onBack: () -> Unit, viewModel: RouterESimViewModel = hiltVi
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("eSIM Profiles") },
+            title = { Text(stringResource(R.string.t_esim_profiles_73ce7b93)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
                 IconButton(onClick = { viewModel.resetDownloadResult(); adding = true }, enabled = !state.blocksSwitching) { Icon(Icons.Default.Add, "Add eSIM") }
@@ -91,8 +93,8 @@ fun RouterESimScreen(onBack: () -> Unit, viewModel: RouterESimViewModel = hiltVi
             icon = { Icon(Icons.Default.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Delete ${target.displayName} permanently?") },
             text = { Text("This can’t be undone. You’d need a new QR code from ${target.provider.ifEmpty { target.displayName }} to get this eSIM back.") },
-            confirmButton = { TextButton(onClick = viewModel::confirmDelete, enabled = !state.blocksSwitching) { Text("Delete profile", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = viewModel::dismissDelete) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = viewModel::confirmDelete, enabled = !state.blocksSwitching) { Text(stringResource(R.string.t_delete_profile_7035d2d9), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = viewModel::dismissDelete) { Text(stringResource(R.string.t_cancel_77dfd213)) } },
         )
     }
     state.pendingRename?.let { target ->
@@ -111,7 +113,7 @@ fun RouterESimScreen(onBack: () -> Unit, viewModel: RouterESimViewModel = hiltVi
                 }
             },
             confirmButton = { TextButton(onClick = viewModel::confirmSwitch, enabled = !state.blocksSwitching) { Text("Switch to ${target.displayName}") } },
-            dismissButton = { TextButton(onClick = viewModel::dismissSwitch) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = viewModel::dismissSwitch) { Text(stringResource(R.string.t_cancel_77dfd213)) } },
         )
     }
 }
@@ -125,11 +127,11 @@ private fun RenameDialog(profile: RouterESimProfile, blocked: Boolean, dismiss: 
     AlertDialog(
         onDismissRequest = dismiss,
         icon = { Icon(Icons.Default.Edit, null) },
-        title = { Text("Rename profile") },
+        title = { Text(stringResource(R.string.t_rename_profile_2a04c805)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(profile.displayName, style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Nickname") },
+                OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(R.string.t_nickname_ce2bd99c)) },
                     modifier = Modifier.fillMaxWidth(), placeholder = { Text(profile.name.ifEmpty { profile.provider }) },
                     isError = !valid, supportingText = {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -137,11 +139,11 @@ private fun RenameDialog(profile: RouterESimProfile, blocked: Boolean, dismiss: 
                             Text("$bytes / 64 bytes")
                         }
                     })
-                Text("Leave empty to use the operator’s name. Emoji and accented letters may use more than one byte per character.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.t_leave_empty_to_use_the_o_a01e33b0), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = { save(trimmed) }, enabled = valid && !blocked && trimmed != profile.nickname) { Text("Save") } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { save(trimmed) }, enabled = valid && !blocked && trimmed != profile.nickname) { Text(stringResource(R.string.t_save_efc007a3)) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.t_cancel_77dfd213)) } },
     )
 }
 
@@ -165,8 +167,8 @@ private fun RouterESimContent(
                 Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Reading profiles", style = MaterialTheme.typography.titleMedium)
-                        Text("Checking the eSIM in your router…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.t_reading_profiles_22f72755), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.t_checking_the_esim_in_you_4288e7c3), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -176,7 +178,7 @@ private fun RouterESimContent(
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("Updating eSIM…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        Text(stringResource(R.string.t_updating_esim_e825fd12), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 }
             }
@@ -186,7 +188,7 @@ private fun RouterESimContent(
                         Icon(Icons.Default.Downloading, null, tint = MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f)) {
                             Text(state.download.progressText, style = MaterialTheme.typography.titleSmall)
-                            Text("Tap to view progress and next steps", style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.t_tap_to_view_progress_and_0efee080), style = MaterialTheme.typography.bodySmall)
                         }
                         Icon(Icons.Default.ChevronRight, null)
                     }
@@ -200,9 +202,9 @@ private fun RouterESimContent(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Icon(Icons.Default.SimCard, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("No profiles yet", style = MaterialTheme.typography.titleMedium)
-                            Text("Add one with the QR code from your operator.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = add, enabled = !state.blocksSwitching) { Text("Add eSIM") }
+                            Text(stringResource(R.string.t_no_profiles_yet_e8c3a778), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.t_add_one_with_the_qr_code_d41220bc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = add, enabled = !state.blocksSwitching) { Text(stringResource(R.string.t_add_esim_1933e3cb)) }
                         }
                     }
                 }
@@ -221,11 +223,11 @@ private fun RouterESimContent(
                         }
                     }
                     OutlinedButton(onClick = add, enabled = !state.blocksSwitching, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.AddCircle, null); Spacer(Modifier.width(8.dp)); Text("Add eSIM")
+                        Icon(Icons.Default.AddCircle, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.t_add_esim_1933e3cb))
                     }
                     Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Wifi, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Switching pauses internet for about a minute. Your router’s Wi-Fi stays on.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.t_switching_pauses_interne_7bd7e0b1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -243,7 +245,7 @@ private fun InventoryHeading(state: RouterESimState) {
             if (state.inventory.updating || state.connectionPhase.blocksSwitching) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
-                    Text("Updating…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.t_updating_3ab0d731), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else Text(if (state.listError != null && state.profiles.isEmpty()) "Not read yet" else if (state.profiles.size == 1) "1 profile" else "${state.profiles.size} profiles", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -283,7 +285,7 @@ private fun ProfileCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (profile.isEnabled) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Default.CheckCircle, null, Modifier.size(12.dp), tint = accent)
-                    Text("Active", style = MaterialTheme.typography.labelSmall, color = accent)
+                    Text(stringResource(R.string.t_active_a733b809), style = MaterialTheme.typography.labelSmall, color = accent)
                 }
                 Text(profile.displayName.ifEmpty { "Unnamed profile" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -296,9 +298,9 @@ private fun ProfileCard(
                 Box {
                     IconButton(onClick = { menu = true }, enabled = canEdit) { Icon(Icons.Default.MoreVert, "Profile options for ${profile.displayName}") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (onRename != null) DropdownMenuItem(text = { Text("Rename") },
+                        if (onRename != null) DropdownMenuItem(text = { Text(stringResource(R.string.t_rename_d3f4cb89)) },
                             leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onRename() }, enabled = canEdit)
-                        if (canDelete) DropdownMenuItem(text = { Text("Delete profile", color = MaterialTheme.colorScheme.error) },
+                        if (canDelete) DropdownMenuItem(text = { Text(stringResource(R.string.t_delete_profile_7035d2d9), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = { Icon(Icons.Default.DeleteOutline, null) }, onClick = { menu = false; onDelete?.invoke() }, enabled = canEdit)
                     }
                 }
@@ -377,8 +379,8 @@ private fun ConnectionCard(state: RouterESimState, refresh: () -> Unit) {
                                 Icon(if (complete) Icons.Default.Check else if (active && attention) Icons.Default.PriorityHigh else icon, null, Modifier.size(16.dp), tint = color)
                             }
                             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, color = color)
-                            if (active && progress) Text("In progress", style = MaterialTheme.typography.labelSmall, color = color)
-                            if (complete) Text("Done", style = MaterialTheme.typography.labelSmall, color = color)
+                            if (active && progress) Text(stringResource(R.string.t_in_progress_b6bd42e4), style = MaterialTheme.typography.labelSmall, color = color)
+                            if (complete) Text(stringResource(R.string.t_done_e9b450d1), style = MaterialTheme.typography.labelSmall, color = color)
                         }
                     }
                 }
@@ -386,9 +388,9 @@ private fun ConnectionCard(state: RouterESimState, refresh: () -> Unit) {
             if (!attention && (phase != RouterESimConnectionPhase.CONNECTED || state.switchingTo != null)) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (progress) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Wifi, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Wi-Fi stays connected · Usually 15–45 seconds", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.t_wi_fi_stays_connected_us_5f74b63d), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (attention) OutlinedButton(onClick = refresh, enabled = !state.isLoading && !state.operationInFlight) { Text("Check again") }
+            if (attention) OutlinedButton(onClick = refresh, enabled = !state.isLoading && !state.operationInFlight) { Text(stringResource(R.string.t_check_again_e185048c)) }
         }
     }
 }
@@ -399,10 +401,10 @@ private fun ListErrorCard(text: String, canRetry: Boolean, retry: () -> Unit) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Update, null, Modifier.size(20.dp))
-                Text("Couldn’t refresh profiles", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.t_couldn_t_refresh_profile_15e17b8e), style = MaterialTheme.typography.titleSmall)
             }
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = retry, enabled = canRetry) { Text("Try again") }
+            OutlinedButton(onClick = retry, enabled = canRetry) { Text(stringResource(R.string.t_try_again_042c862e)) }
         }
     }
 }
@@ -417,16 +419,16 @@ private fun ReceiptsCard(count: Int, sending: Boolean, canSend: Boolean, send: (
                     Icon(Icons.AutoMirrored.Filled.Send, null, tint = MaterialTheme.colorScheme.primary)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Operator receipts", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.t_operator_receipts_cb9b7773), style = MaterialTheme.typography.titleSmall)
                     Text(if (sending) "Sending…" else "$count waiting · Retried automatically", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
                 if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
             TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
-                Text("Why are these waiting?"); Spacer(Modifier.width(8.dp)); Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
+                Text(stringResource(R.string.t_why_are_these_waiting_a3b98547)); Spacer(Modifier.width(8.dp)); Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(16.dp))
             }
-            if (expanded) Text("Your eSIM sends operators a receipt when a profile is added, switched or deleted. The router retries every 10 minutes while mobile data is connected. You don’t need to keep this screen open.",
+            if (expanded) Text(stringResource(R.string.t_your_esim_sends_operator_fba67746),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = send, enabled = canSend && !sending) {
                 Icon(Icons.Default.Upload, null, Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)); Text(if (sending) "Sending receipts…" else "Send now")
@@ -455,8 +457,8 @@ private fun MessageCard(message: String, isError: Boolean, canRetry: Boolean, re
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 guidance?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (isError && !housekeeping) {
-                    OutlinedButton(onClick = retry, enabled = canRetry) { Text("Reload profiles") }
-                    Text("Reloading only reads the list. It doesn’t repeat your action.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = retry, enabled = canRetry) { Text(stringResource(R.string.t_reload_profiles_0fe100d1)) }
+                    Text(stringResource(R.string.t_reloading_only_reads_the_94159ff8), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -483,8 +485,8 @@ private fun ChipCard(chip: RouterESimChip) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Default.SimCard, null, tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("eSIM card", style = MaterialTheme.typography.titleSmall)
-                        Text("Card details & identifiers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.t_esim_card_16a0003a), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.t_card_details_identifiers_c40a851b), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) "Collapse card details" else "Expand card details", modifier = Modifier.size(20.dp))
                 }
@@ -497,7 +499,7 @@ private fun ChipCard(chip: RouterESimChip) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.PrivacyTip, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("EID", Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_eid_d4569273), Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             IconButton(onClick = { revealed = !revealed; copied = false }) { Icon(if (revealed) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (revealed) "Hide EID" else "Reveal EID") }
                             if (revealed) IconButton(onClick = { clipboard.setText(AnnotatedString(chip.eid)); copied = true }) { Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy, if (copied) "EID copied" else "Copy EID") }
                         }

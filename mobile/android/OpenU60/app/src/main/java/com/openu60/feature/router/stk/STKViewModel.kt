@@ -175,7 +175,7 @@ class STKViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val data = agentClient.postJSON("/api/ussd/respond", mapOf("response" to reply))
+                val data = agentClient.postJSON("/api/ussd/respond", mapOf("reply" to reply))
                 val response = STKParser.parseUSSDResponse(data)
                 _state.value = _state.value.copy(
                     ussdResponse = response,

@@ -1,5 +1,7 @@
 package com.openu60.feature.sms.forward
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +32,7 @@ fun SMSForwardLogScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Forward Log") },
+                title = { Text(stringResource(R.string.t_forward_log_20cd0b2b)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -75,7 +77,7 @@ fun SMSForwardLogScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("No log entries", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.t_no_log_entries_8d8a40a0), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -126,14 +128,12 @@ private fun LogEntryItem(entry: ForwardLogEntry) {
         },
         trailingContent = {
             when {
-                entry.success -> Text(
-                    "OK",
+                entry.success -> Text(stringResource(R.string.t_ok_9ce3bd42),
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelSmall,
                 )
                 // Held while the router had no link; the agent sends it on its own.
-                entry.pending -> Text(
-                    "Held, will retry",
+                entry.pending -> Text(stringResource(R.string.t_held_will_retry_6e110302),
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelSmall,
                 )
