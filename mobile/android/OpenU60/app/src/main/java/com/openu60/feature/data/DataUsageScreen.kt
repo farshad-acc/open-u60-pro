@@ -2,7 +2,9 @@ package com.openu60.feature.data
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +36,20 @@ import javax.inject.Inject
 class DataUsageViewModel @Inject constructor(private val client: AgentClient) : ViewModel() {
     private val _text = MutableStateFlow("…")
     val text = _text.asStateFlow()
+    fun saveLimit() {
+        viewModelScope.launch {
+            try {
+                client.putJSON(
+                    "/api/data-usage/limit",
+                    mapOf("enabled" to true, "bytes" to 5_000_000_000L, "warning_percent" to 80, "auto_disconnect" to false),
+                )
+                refresh()
+            } catch (e: Exception) {
+                _text.value = e.message ?: "Not supported on this firmware"
+            }
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             try {
@@ -63,6 +79,9 @@ fun DataUsageScreen(onBack: () -> Unit, viewModel: DataUsageViewModel = hiltView
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
             Text(text, style = MaterialTheme.typography.bodyLarge)
+            Button(onClick = { viewModel.saveLimit() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Save monthly cap")
+            }
         }
     }
 }

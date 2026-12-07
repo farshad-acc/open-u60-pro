@@ -48,6 +48,7 @@ fun RouterSettingsListScreen(
     onNavigateToScheduler: () -> Unit,
     onNavigateToDeviceInfo: () -> Unit,
     onNavigateToSms: () -> Unit,
+    onNavigateToStock: (String) -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -71,6 +72,7 @@ fun RouterSettingsListScreen(
             SectionHeader(stringResource(R.string.topic_wifi))
             SettingsItem(Icons.Default.Wifi, stringResource(R.string.t_wifi_settings_29bfa125), onClick = onNavigateToWiFi)
             SettingsItem(Icons.Default.WifiTethering, stringResource(R.string.t_guest_wifi_c22ff693), onClick = onNavigateToGuestWiFi)
+            SettingsItem(Icons.Default.Wifi, "WPS, channel, NFC, MAC filter, mesh", onClick = { onNavigateToStock("wifi") })
 
             SectionHeader(stringResource(R.string.topic_mobile))
             SettingsItem(Icons.Default.CellTower, stringResource(R.string.t_mobile_network_f928488d), onClick = onNavigateToMobileNetwork)
@@ -88,6 +90,7 @@ fun RouterSettingsListScreen(
             SettingsItem(Icons.Default.Router, "LAN / DHCP", onClick = onNavigateToLAN)
             SettingsItem(Icons.Default.SwapHoriz, stringResource(R.string.ttl_title), onClick = onNavigateToTtl)
             SettingsItem(Icons.Default.DataUsage, stringResource(R.string.topic_data), onClick = onNavigateToDataUsage)
+            SettingsItem(Icons.Default.Language, "DDNS, bind, ping, port mapping", onClick = { onNavigateToStock("internet") })
 
             SectionHeader(stringResource(R.string.topic_security))
             SettingsItem(Icons.Default.Shield, "Firewall", onClick = onNavigateToFirewall)
@@ -96,6 +99,7 @@ fun RouterSettingsListScreen(
             SectionHeader(stringResource(R.string.topic_devices))
             SettingsItem(Icons.Default.Devices, "Clients", onClick = onNavigateToClients)
             SettingsItem(Icons.Default.Speed, "QoS", onClick = onNavigateToQoS)
+            SettingsItem(Icons.Default.FamilyRestroom, "Child guardian", onClick = { onNavigateToStock("devices") })
 
             SectionHeader(stringResource(R.string.topic_messages))
             SettingsItem(Icons.Default.Sms, stringResource(R.string.topic_messages), onClick = onNavigateToSms)
@@ -106,6 +110,7 @@ fun RouterSettingsListScreen(
             SettingsItem(Icons.Default.Schedule, "Scheduler", onClick = onNavigateToScheduler)
             SettingsItem(Icons.Default.Usb, "USB", onClick = onNavigateToUsb)
             SettingsItem(Icons.Default.Info, "Device info", onClick = onNavigateToDeviceInfo)
+            SettingsItem(Icons.Default.SystemUpdate, "Firmware, time, backup, VoIP", onClick = { onNavigateToStock("system") })
         }
     }
 }

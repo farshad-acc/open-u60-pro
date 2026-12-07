@@ -35,6 +35,20 @@ class VpnHubViewModel @Inject constructor(
         }
     }
 
+    fun saveFirmware(id: String, server: String, username: String, password: String) {
+        viewModelScope.launch {
+            try {
+                client.putJSON(
+                    "/api/vpn/tunnels/$id",
+                    mapOf("server_address" to server, "username" to username, "password" to password, "auto_start" to "0"),
+                )
+                select(id)
+            } catch (e: Exception) {
+                _message.value = e.message ?: "Not supported on this firmware"
+            }
+        }
+    }
+
     fun select(id: String) {
         viewModelScope.launch {
             try {

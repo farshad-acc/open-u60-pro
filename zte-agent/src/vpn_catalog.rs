@@ -16,12 +16,13 @@ pub fn catalog(state: &AppState) -> (u16, Value) {
             "tunnels": [
                 tunnel("wireguard", "WireGuard", true, wg_data),
                 tunnel("xray", "V2Ray / Xray", true, xray_data),
+                stock_tunnel("l2tp", "L2TP"),
+                stock_tunnel("pptp", "PPTP"),
+                stock_tunnel("gre", "GRE"),
+                stock_tunnel("ipsec", "IPsec"),
+                stock_tunnel("l2tpv3", "L2TPv3"),
             ],
             "unsupported": [
-                unsupported("l2tp", "L2TP"),
-                unsupported("pptp", "PPTP"),
-                unsupported("gre", "GRE"),
-                unsupported("ipsec", "IPsec"),
                 unsupported("subscription", "Subscription"),
                 unsupported("failover", "Failover"),
                 unsupported("kill_switch", "Kill switch"),
@@ -45,6 +46,9 @@ pub fn select(state: &AppState, body: &[u8]) -> (u16, Value) {
             quiet_disable_wireguard(state);
             crate::xray::enable(&state.xray)
         }
+        "l2tp" | "pptp" | "gre" | "ipsec" | "l2tpv3" => {
+            crate::stock_panel::tunnel_handle(id, "connect")
+        }
         "off" => {
             quiet_disable_wireguard(state);
             quiet_disable_xray(state);
@@ -63,7 +67,22 @@ pub fn select(state: &AppState, body: &[u8]) -> (u16, Value) {
 }
 
 pub fn is_supported_tunnel(id: &str) -> bool {
-    matches!(id, "wireguard" | "xray" | "off")
+    matches!(
+        id,
+        "wireguard" | "xray" | "off" | "l2tp" | "pptp" | "gre" | "ipsec" | "l2tpv3"
+    )
+}
+
+fn stock_tunnel(id: &str, name: &str) -> Value {
+    json!({
+        "id": id,
+        "name": name,
+        "supported": true,
+        "kind": "firmware",
+        "configured": false,
+        "enabled": false,
+        "active": false,
+    })
 }
 
 fn tunnel(id: &str, name: &str, supported: bool, data: &Value) -> Value {
@@ -109,8 +128,8 @@ mod tests {
         assert!(is_supported_tunnel("wireguard"));
         assert!(is_supported_tunnel("xray"));
         assert!(is_supported_tunnel("off"));
-        assert!(!is_supported_tunnel("l2tp"));
-        assert!(!is_supported_tunnel("ipsec"));
+        assert!(is_supported_tunnel("l2tp"));
+        assert!(is_supported_tunnel("l2tpv3"));
         assert!(!is_supported_tunnel("kill_switch"));
     }
 }

@@ -67,6 +67,7 @@ import com.openu60.feature.usb.USBModeScreen
 import com.openu60.feature.vpn.VpnHubScreen
 import com.openu60.feature.data.DataUsageScreen
 import com.openu60.feature.router.ttl.TtlScreen
+import com.openu60.feature.stock.StockToolsScreen
 
 sealed class Screen(val route: String) {
     // Bottom tabs
@@ -128,6 +129,9 @@ sealed class Screen(val route: String) {
     data object VpnHub : Screen("router/vpn_hub")
     data object DataUsage : Screen("router/data_usage")
     data object Ttl : Screen("router/ttl")
+    data object StockTools : Screen("stock/{section}") {
+        fun createRoute(section: String) = "stock/$section"
+    }
 
     // SMS Forwarding
     data object SMSForwardConfig : Screen("sms/forward/config")
@@ -242,6 +246,7 @@ fun AppNavigation() {
                     onNavigateToScheduler = { navController.navigate(Screen.Scheduler.route) },
                     onNavigateToDeviceInfo = { navController.navigate(Screen.DeviceInfo.route) },
                     onNavigateToSms = { navController.navigate(Screen.SMSList.route) },
+                    onNavigateToStock = { section -> navController.navigate(Screen.StockTools.createRoute(section)) },
                 )
             }
             composable(Screen.VpnHub.route) {
@@ -254,6 +259,12 @@ fun AppNavigation() {
             }
             composable(Screen.DataUsage.route) {
                 DataUsageScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.StockTools.route) { entry ->
+                StockToolsScreen(
+                    section = entry.arguments?.getString("section") ?: "system",
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(Screen.Ttl.route) {
                 TtlScreen(onBack = { navController.popBackStack() })
