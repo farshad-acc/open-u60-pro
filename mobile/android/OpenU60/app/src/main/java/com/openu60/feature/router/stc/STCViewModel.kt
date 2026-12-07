@@ -45,6 +45,13 @@ class STCViewModel @Inject constructor(
                 _state.value = _state.value.copy(config = config, isLoading = false)
             } catch (e: AgentError.Unauthorized) {
                 if (authManager.reauthenticate()) refresh() else setError(e.message)
+            } catch (e: AgentError.ServerError) {
+                _state.value = _state.value.copy(
+                    config = STCConfig(supported = false),
+                    isLoading = false,
+                    message = "Not supported on this firmware",
+                    messageIsError = false,
+                )
             } catch (e: Exception) {
                 setError(e.message)
             }

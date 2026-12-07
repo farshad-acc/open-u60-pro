@@ -63,6 +63,9 @@ object CellLockParser {
     }
 
     fun parseNeighbors(data: Map<String, Any?>, type: String): List<NeighborCell> {
+        val packedKey = if (type == "LTE") "lte_nbr_contents" else "nr5g_nbr_contents"
+        val packed = parsePackedNeighbors(data[packedKey] as? String, type)
+        if (packed.isNotEmpty()) return packed
         val cells = data["cell_list"] as? List<*> ?: return emptyList()
         return cells.mapNotNull { item ->
             val cell = item as? Map<*, *> ?: return@mapNotNull null
@@ -71,6 +74,22 @@ object CellLockParser {
                 earfcn = cell["earfcn"] as? String ?: "",
                 band = cell["band"] as? String ?: "",
                 rsrp = cell["rsrp"] as? String ?: "",
+                type = type,
+            )
+        }
+    }
+
+    /** `pci,earfcn,band,rsrp,rsrq;...` as returned by this firmware. */
+    fun parsePackedNeighbors(raw: String?, type: String): List<NeighborCell> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(';').mapNotNull { piece ->
+            val parts = piece.split(',')
+            if (parts.size < 4 || parts[0].isBlank()) return@mapNotNull null
+            NeighborCell(
+                pci = parts[0].trim(),
+                earfcn = parts[1].trim(),
+                band = parts[2].trim(),
+                rsrp = parts[3].trim(),
                 type = type,
             )
         }
@@ -85,6 +104,7 @@ data class STCConfig(
     val lteWhitelistMax: String = "",
     val nrsaWhitelistMax: String = "",
     val enabled: Boolean = false,
+    val supported: Boolean = true,
 ) {
     companion object {
         val empty = STCConfig()
@@ -264,12 +284,9 @@ data class APNProfile(
 
 object APNParser {
     fun parseMode(data: Map<String, Any?>): String {
-        val v = data["apn_mode"]
-        return when (v) {
-            is Int -> v.toString()
-            is String -> v
-            else -> "0"
-        }
+        return DeviceParser.asInt(data["apn_mode"])?.toString()
+            ?: data["apn_mode"] as? String
+            ?: "0"
     }
 
     fun parseProfiles(data: Map<String, Any?>): List<APNProfile> {

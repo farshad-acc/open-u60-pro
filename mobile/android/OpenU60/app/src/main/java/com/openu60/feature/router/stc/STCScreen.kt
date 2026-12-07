@@ -66,7 +66,10 @@ fun STCScreen(
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                if (!state.config.supported) {
+                    Text(stringResource(R.string.t_not_supported_on_this_fi_88a14386))
+                }
+                if (state.config.supported) Card(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -77,7 +80,7 @@ fun STCScreen(
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                if (state.config.supported) Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(stringResource(R.string.t_configuration_75416485), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))

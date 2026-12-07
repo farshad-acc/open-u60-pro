@@ -827,6 +827,7 @@ fn apply_tunnel(
         delete_routes(previous);
         remove_dns_snippet_best_effort();
         restore_lan_ipv6();
+        crate::sleep_hold::sync(crate::sleep_hold::xray_config_enabled());
         return Ok(ApplyOutcome {
             dns_applied: false,
             dns_note: None,
@@ -837,17 +838,26 @@ fn apply_tunnel(
         message,
         torn_down: false,
     })?;
-    // Learn resolvers and the WAN gateway while the old routes, if any, are
-    // still visible, then drop the tunnel before asking DNS for the endpoint.
+    // Learn resolvers while the old routes are still visible, then drop the
+    // tunnel before asking DNS for the endpoint. The WAN gateway is read
+    // after that drop, because a live tunnel hides the carrier default route.
     observe_carrier_dns(carrier_dns);
     let lan = read_lan_prefix();
     let plan = bypass_plan(config, carrier_dns, lan);
-    let wan = read_wan_path();
     clear_owned_state().map_err(|message| ApplyFailure {
         message,
         torn_down: true,
     })?;
     delete_routes(previous);
+    // ifup after auto-sleep often installs the default route a moment later.
+    // Poll here so this attempt can continue, and leave torn_down set so the
+    // wireguard thread retries at 2s (doubling up to 60s) instead of waiting
+    // for another WAN event.
+    let wan = if plan.wan.is_empty() {
+        read_wan_path()
+    } else {
+        read_wan_path().or_else(poll_wan_path)
+    };
     if !plan.wan.is_empty() && wan.is_none() {
         return Err(ApplyFailure {
             message: "WAN gateway is not known yet; carrier DNS would be unreachable through the tunnel. Try again".into(),
@@ -887,7 +897,8 @@ fn apply_tunnel(
         eprintln!("[wireguard] carrier DNS bypass refresh failed: {error}");
     }
     suppress_lan_ipv6();
-    prefer_never_sleep();
+    crate::sleep_hold::sync(true);
+    crate::wifi_split::refresh();
     match apply_dns_snippet(&config.dns) {
         Ok(DnsApply::Applied) => Ok(ApplyOutcome {
             dns_applied: true,
@@ -1323,18 +1334,21 @@ fn restore_lan_ipv6() {
     let _ = fs::remove_file(IPV6_STATE);
 }
 
-fn prefer_never_sleep() {
-    let _ = crate::ubus::call(
-        "zwrt_zte_sleep_faw.wakelock",
-        "enableAutoSleep",
-        Some(r#"{"switch":false}"#),
-    );
-    let _ = crate::ubus::uci_set("zwrt_sleep.ztmp_switch.sleepSwitch", "0");
-    let _ = crate::ubus::call(
-        "zwrt_zte_sleep_faw.wakelock",
-        "set_ufi_sleep",
-        Some(r#"{"ufiSleepTime":"-1"}"#),
-    );
+const WAN_POLLS: [Duration; 4] = [Duration::from_secs(2); 4];
+
+fn poll_wan_path() -> Option<WanPath> {
+    for delay in WAN_POLLS {
+        eprintln!(
+            "[wireguard] WAN gateway is not known yet; retrying in {}s",
+            delay.as_secs()
+        );
+        std::thread::sleep(delay);
+        if let Some(path) = read_wan_path() {
+            eprintln!("[wireguard] WAN gateway appeared; continuing");
+            return Some(path);
+        }
+    }
+    None
 }
 
 fn remove_dns_snippet_best_effort() {
@@ -1794,6 +1808,11 @@ mod tests {
             Err("resolve WireGuard endpoint other.example:51820: Try again".into())
         });
         assert!(missing.is_err());
+    }
+
+    #[test]
+    fn wan_gateway_poll_is_a_short_backoff() {
+        assert_eq!(WAN_POLLS, [Duration::from_secs(2); 4]);
     }
 
     #[test]

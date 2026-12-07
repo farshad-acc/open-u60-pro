@@ -35,6 +35,7 @@ mod ota;
 mod qrtr_uim;
 mod router;
 mod scheduler;
+mod sleep_hold;
 mod server;
 mod sim;
 mod sim_identity;

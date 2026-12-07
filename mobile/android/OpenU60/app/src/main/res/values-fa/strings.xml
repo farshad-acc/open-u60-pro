@@ -338,6 +338,7 @@
     <string name="lang_en">English</string>
     <string name="lang_system">سیستم</string>
     <string name="never_sleep">هرگز نخواب</string>
+    <string name="sleep_held">وقتی VPN روشن است مودم بیدار می‌ماند. این انتخاب با خاموش شدن تونل برمی‌گردد.</string>
     <string name="auto_sleep">خواب خودکار</string>
     <string name="two_wifi">دو وای‌فای</string>
     <string name="vpn_network">شبکه VPN</string>

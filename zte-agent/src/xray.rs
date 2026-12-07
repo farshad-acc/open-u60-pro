@@ -333,6 +333,7 @@ impl XrayManager {
         prepare(&profile.source)?;
         save_profile(&profile)?;
         let enabled = profile.enabled;
+        crate::sleep_hold::sync(enabled || crate::sleep_hold::wg_config_enabled());
         self.state
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())

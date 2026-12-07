@@ -1,8 +1,12 @@
-//! Two SSIDs: the main network follows the VPN, the guest network stays on
-//! the carrier. Guest radios on this firmware share `br-lan`, so clients are
-//! separated with a packet mark instead of a second bridge. If that cannot
-//! be installed, the previous SSIDs are restored and the LAN is left alone.
+//! Two SSIDs on the one `br-lan`. Main radios (`wlan0`/`wlan2`) and other LAN
+//! ports are marked into routing table 100, where the WireGuard routes live.
+//! Guest radios (`wlan1`/`wlan3`) stay unmarked and use the main table, so
+//! they go out the carrier. A separate 192.168.1.0/24 is not used: that block
+//! sits inside this profile's AllowedIPs. Backhaul uses the guest ifnames, so
+//! it is left disabled while the guest SSID is on. Any failure restores the
+//! previous SSIDs and deletes the marks.
 
+use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
@@ -38,6 +42,17 @@ impl Default for SplitConfig {
 
 pub fn tunnel_table() -> Option<&'static str> {
     ACTIVE.load(Ordering::SeqCst).then_some("100")
+}
+
+/// Re-install marks and the guest DNS redirect after a WAN change. Does not
+/// touch SSIDs and does not call back into WireGuard.
+pub fn refresh() {
+    if !ACTIVE.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Err(error) = install_rules() {
+        eprintln!("[wifi-split] refresh after WAN failed: {error}");
+    }
 }
 
 pub fn status(_state: &AppState) -> (u16, Value) {
@@ -130,6 +145,10 @@ fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
     if !config.direct_key.is_empty() {
         guest.insert("guest_key".into(), json!(config.direct_key));
     }
+    // Backhaul is the same wlan1/wlan3. Leave it down so both are never up.
+    let _ = ubus::uci_set_no_commit("wireless.backhaul_2g.disabled", "1");
+    let _ = ubus::uci_set_no_commit("wireless.backhaul_5g.disabled", "1");
+    let _ = ubus::uci_commit("wireless");
     guest.insert("guest_disabled".into(), json!("0"));
     guest.insert("guest_isolate".into(), json!("0"));
     guest.insert("guest_active_time".into(), json!("0"));
@@ -140,11 +159,7 @@ fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
             .unwrap_or("could not set the direct SSID")
             .into());
     }
-    let ifnames = guest_ifnames()?;
-    if ifnames.is_empty() {
-        return Err("guest radios are not up, so the two networks cannot be separated".into());
-    }
-    install_rules(&ifnames)?;
+    install_rules()?;
     ACTIVE.store(true, Ordering::SeqCst);
     state
         .wireguard
@@ -166,27 +181,62 @@ pub fn boot(state: &AppState) {
     }
 }
 
-fn guest_ifnames() -> Result<Vec<String>, String> {
-    let show = ubus::uci_show("wireless")?;
-    let mut names = Vec::new();
-    for key in ["guest_2g.ifname", "guest_5g.ifname"] {
-        if let Some((_, value)) = show.lines().find_map(|line| {
-            let (left, right) = line.split_once('=')?;
-            (left == format!("wireless.{key}"))
-                .then(|| (left, right.trim_matches('\'').to_string()))
-        }) {
-            if !value.is_empty() && !names.contains(&value) {
-                names.push(value);
+fn uci_iface(section: &str, fallback: &str) -> String {
+    ubus::uci_get(&format!("wireless.{section}.ifname"))
+        .ok()
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+fn guest_ifnames() -> Vec<String> {
+    unique(vec![
+        uci_iface("guest_2g", "wlan1"),
+        uci_iface("guest_5g", "wlan3"),
+    ])
+}
+
+fn vpn_ifnames(guests: &[String]) -> Result<Vec<String>, String> {
+    let mut names = vec![uci_iface("main_2g", "wlan0"), uci_iface("main_5g", "wlan2")];
+    if let Ok(entries) = std::fs::read_dir("/sys/class/net/br-lan/brif") {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                names.push(name.to_string());
             }
         }
+    } else {
+        for extra in ["rndis0", "usb0", "ecm0"] {
+            if std::path::Path::new(&format!("/sys/class/net/{extra}")).exists() {
+                names.push(extra.to_string());
+            }
+        }
+    }
+    let names = unique(names);
+    if names.iter().any(|name| guests.contains(name)) {
+        return Err("a VPN interface is also a guest interface".into());
+    }
+    if names.is_empty() {
+        return Err("no main Wi-Fi interface to mark".into());
     }
     Ok(names)
 }
 
-fn install_rules(ifnames: &[String]) -> Result<(), String> {
+fn unique(names: Vec<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    for name in names {
+        if !name.is_empty() && !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+fn install_rules() -> Result<(), String> {
+    let guests = guest_ifnames();
+    let vpn = vpn_ifnames(&guests)?;
+    clear_rules();
     let _ = run("iptables", &["-t", "mangle", "-N", "OPENU60_SPLIT"]);
     run("iptables", &["-t", "mangle", "-F", "OPENU60_SPLIT"])?;
-    for iface in ifnames {
+    for iface in &vpn {
         run(
             "iptables",
             &[
@@ -205,64 +255,99 @@ fn install_rules(ifnames: &[String]) -> Result<(), String> {
             ],
         )?;
     }
-    if run(
-        "iptables",
-        &["-t", "mangle", "-C", "PREROUTING", "-j", "OPENU60_SPLIT"],
-    )
-    .is_err()
-    {
+    ensure_jump("mangle", "OPENU60_SPLIT")?;
+    run(
+        "ip",
+        &[
+            "rule", "add", "fwmark", "0x60", "lookup", "100", "pref", "100",
+        ],
+    )?;
+    install_guest_dns(&guests);
+    Ok(())
+}
+
+fn ensure_jump(table: &str, chain: &str) -> Result<(), String> {
+    if run("iptables", &["-t", table, "-C", "PREROUTING", "-j", chain]).is_err() {
         run(
             "iptables",
-            &[
-                "-t",
-                "mangle",
-                "-I",
-                "PREROUTING",
-                "1",
-                "-j",
-                "OPENU60_SPLIT",
-            ],
+            &["-t", table, "-I", "PREROUTING", "1", "-j", chain],
         )?;
     }
-    let _ = run(
-        "ip",
-        &[
-            "rule", "del", "fwmark", "0x60", "lookup", "main", "pref", "50",
-        ],
-    );
-    let _ = run(
-        "ip",
-        &[
-            "rule",
-            "del",
-            "from",
-            "192.168.0.0/24",
-            "lookup",
-            "100",
-            "pref",
-            "100",
-        ],
-    );
-    run(
-        "ip",
-        &[
-            "rule", "add", "fwmark", "0x60", "lookup", "main", "pref", "50",
-        ],
-    )?;
-    run(
-        "ip",
-        &[
-            "rule",
-            "add",
-            "from",
-            "192.168.0.0/24",
-            "lookup",
-            "100",
-            "pref",
-            "100",
-        ],
-    )?;
     Ok(())
+}
+
+fn install_guest_dns(guests: &[String]) {
+    let Some(dns) = carrier_dns() else {
+        return;
+    };
+    let _ = run("iptables", &["-t", "nat", "-N", "OPENU60_SPLIT_DNS"]);
+    let _ = run("iptables", &["-t", "nat", "-F", "OPENU60_SPLIT_DNS"]);
+    for iface in guests {
+        for proto in ["udp", "tcp"] {
+            let _ = run(
+                "iptables",
+                &[
+                    "-t",
+                    "nat",
+                    "-A",
+                    "OPENU60_SPLIT_DNS",
+                    "-m",
+                    "physdev",
+                    "--physdev-in",
+                    iface,
+                    "-p",
+                    proto,
+                    "--dport",
+                    "53",
+                    "-j",
+                    "DNAT",
+                    "--to-destination",
+                    &dns,
+                ],
+            );
+        }
+    }
+    let _ = ensure_jump("nat", "OPENU60_SPLIT_DNS");
+}
+
+fn carrier_dns() -> Option<String> {
+    if let Ok(text) = std::fs::read_to_string("/data/local/tmp/wireguard_runtime.json") {
+        if let Ok(value) = serde_json::from_str::<Value>(&text) {
+            if let Some(address) =
+                value
+                    .get("carrier_dns")
+                    .and_then(Value::as_array)
+                    .and_then(|list| {
+                        list.iter().find_map(|item| {
+                            item.as_str()
+                                .filter(|text| text.parse::<std::net::Ipv4Addr>().is_ok())
+                                .map(str::to_string)
+                        })
+                    })
+            {
+                return Some(address);
+            }
+        }
+    }
+    for path in [
+        "/tmp/resolv.conf.auto",
+        "/tmp/resolv.conf.d/resolv.conf.auto",
+        "/etc/resolv.conf",
+    ] {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        for line in text.lines() {
+            let Some(rest) = line.trim().strip_prefix("nameserver") else {
+                continue;
+            };
+            let address = rest.split_whitespace().next().unwrap_or("");
+            if address.parse::<std::net::Ipv4Addr>().is_ok() {
+                return Some(address.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn clear_rules() {
@@ -273,9 +358,22 @@ fn clear_rules() {
     let _ = run("iptables", &["-t", "mangle", "-F", "OPENU60_SPLIT"]);
     let _ = run("iptables", &["-t", "mangle", "-X", "OPENU60_SPLIT"]);
     let _ = run(
+        "iptables",
+        &["-t", "nat", "-D", "PREROUTING", "-j", "OPENU60_SPLIT_DNS"],
+    );
+    let _ = run("iptables", &["-t", "nat", "-F", "OPENU60_SPLIT_DNS"]);
+    let _ = run("iptables", &["-t", "nat", "-X", "OPENU60_SPLIT_DNS"]);
+    // Rules from the first split attempt, plus the current mark.
+    let _ = run(
         "ip",
         &[
             "rule", "del", "fwmark", "0x60", "lookup", "main", "pref", "50",
+        ],
+    );
+    let _ = run(
+        "ip",
+        &[
+            "rule", "del", "fwmark", "0x60", "lookup", "100", "pref", "100",
         ],
     );
     let _ = run(
@@ -321,6 +419,8 @@ fn snapshot_ssids() -> Value {
         "guest_disabled": map.get("wireless.guest_2g.disabled").cloned().unwrap_or_else(|| "1".into()),
         "guest_isolate": map.get("wireless.guest_2g.isolate").cloned().unwrap_or_default(),
         "guest_active_time": map.get("wireless.guest_2g.guest_active_time").cloned().unwrap_or_default(),
+        "backhaul_2g_disabled": map.get("wireless.backhaul_2g.disabled").cloned().unwrap_or_else(|| "1".into()),
+        "backhaul_5g_disabled": map.get("wireless.backhaul_5g.disabled").cloned().unwrap_or_else(|| "1".into()),
     })
 }
 
@@ -334,6 +434,15 @@ fn restore_ssids(state: &AppState, snapshot: &Value) {
         "guest_active_time": snapshot["guest_active_time"],
     });
     let _ = wifi::guest_set(state, guest.to_string().as_bytes());
+    let _ = ubus::uci_set_no_commit(
+        "wireless.backhaul_2g.disabled",
+        snapshot["backhaul_2g_disabled"].as_str().unwrap_or("1"),
+    );
+    let _ = ubus::uci_set_no_commit(
+        "wireless.backhaul_5g.disabled",
+        snapshot["backhaul_5g_disabled"].as_str().unwrap_or("1"),
+    );
+    let _ = ubus::uci_commit("wireless");
 }
 
 fn load() -> SplitConfig {
@@ -347,6 +456,14 @@ fn save(config: &SplitConfig) -> Result<(), String> {
     if let Some(parent) = std::path::Path::new(SPLIT_PATH).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(SPLIT_PATH, serde_json::to_vec(config).unwrap_or_default())
+    let bytes = serde_json::to_vec(config).unwrap_or_default();
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(true)
+        .write(true)
+        .mode(0o600)
+        .open(SPLIT_PATH)
+        .map_err(|error| format!("save split Wi-Fi: {error}"))?;
+    std::io::Write::write_all(&mut file, &bytes)
         .map_err(|error| format!("save split Wi-Fi: {error}"))
 }

@@ -53,6 +53,7 @@ fun DashboardScreen(
     val vpnSsid by viewModel.vpnSsid.collectAsState()
     val directSsid by viewModel.directSsid.collectAsState()
     val neverSleep by viewModel.neverSleep.collectAsState()
+    val sleepHeld by viewModel.sleepHeld.collectAsState()
     val splitMessage by viewModel.splitMessage.collectAsState()
     var vpnName by remember(vpnSsid) { mutableStateOf(vpnSsid) }
     var directName by remember(directSsid) { mutableStateOf(directSsid) }
@@ -139,6 +140,9 @@ fun DashboardScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.auto_sleep), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.never_sleep), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (sleepHeld) {
+                            Text(stringResource(R.string.sleep_held), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     Switch(checked = neverSleep, onCheckedChange = viewModel::setNeverSleep)
                 }

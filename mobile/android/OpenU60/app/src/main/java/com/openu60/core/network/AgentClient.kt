@@ -85,12 +85,15 @@ class AgentClient @JvmOverloads constructor(
     suspend fun getJSONArray(path: String): List<Map<String, Any?>> {
         val data = request("GET", path, null)
         val element = Json.parseToJsonElement(data)
+        if (element is JsonArray) {
+            return element.mapNotNull { item -> (item as? JsonObject)?.toMap() }
+        }
         val obj = element.jsonObject
         val ok = obj["ok"]?.jsonPrimitive?.booleanOrNull ?: false
         if (!ok) throw AgentError.ServerError(obj["error"]?.jsonPrimitive?.contentOrNull ?: "Unknown error")
         val dataElement = obj["data"]
         if (dataElement is JsonArray) {
-            return dataElement.map { it.jsonObject.toMap() }
+            return dataElement.mapNotNull { item -> (item as? JsonObject)?.toMap() }
         }
         return emptyList()
     }

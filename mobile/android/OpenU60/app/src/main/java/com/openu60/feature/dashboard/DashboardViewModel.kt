@@ -55,6 +55,7 @@ class DashboardViewModel @Inject constructor(
     val vpnSsid = MutableStateFlow("_-Farshad-_")
     val directSsid = MutableStateFlow("-Farshad-")
     val neverSleep = MutableStateFlow(false)
+    val sleepHeld = MutableStateFlow(false)
     val splitMessage = MutableStateFlow<String?>(null)
 
     // UI state
@@ -369,8 +370,10 @@ class DashboardViewModel @Inject constructor(
     private suspend fun fetchSleep() {
         try {
             val data = client.getJSON("/api/device/auto-sleep")
-            val enabled = data["enabled"] == true || data["enabled"] == "1"
-            val timeout = data["timeout"]?.toString()
+            val held = data["held"] == true
+            sleepHeld.value = held
+            val enabled = if (held) data["saved_enabled"] == true else data["enabled"] == true || data["enabled"] == "1"
+            val timeout = (if (held) data["saved_timeout"] else data["timeout"])?.toString()
             neverSleep.value = !enabled || timeout == "-1"
         } catch (_: Exception) {}
     }
