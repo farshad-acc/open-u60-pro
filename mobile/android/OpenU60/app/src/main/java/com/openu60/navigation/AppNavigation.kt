@@ -21,6 +21,7 @@ import com.openu60.feature.bandlock.BandLockScreen
 import com.openu60.feature.clients.ClientsScreen
 import com.openu60.feature.config.ConfigToolScreen
 import com.openu60.feature.dashboard.DashboardScreen
+import com.openu60.feature.dashboard.DualWifiScreen
 import com.openu60.feature.deviceinfo.DeviceInfoScreen
 import com.openu60.feature.login.LoginScreen
 import com.openu60.feature.router.RouterSettingsListScreen
@@ -108,6 +109,7 @@ sealed class Screen(val route: String) {
     data object STK : Screen("router/stk")
     data object RouterESim : Screen("router/esim")
     data object WiFiSettings : Screen("router/wifi")
+    data object DualWifi : Screen("router/dual_wifi")
     data object GuestWiFi : Screen("router/guest_wifi")
     data object APN : Screen("router/apn")
     data object LANSettings : Screen("router/lan")
@@ -203,7 +205,11 @@ fun AppNavigation() {
                 DashboardScreen(
                     onNavigateToSignal = { navController.navigate(Screen.Signal.route) },
                     onNavigateToLogin = { navController.navigate(Screen.Login.route) },
+                    onOpenDualWifi = { navController.navigate(Screen.DualWifi.route) },
                 )
+            }
+            composable(Screen.DualWifi.route) {
+                DualWifiScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.SMSList.route) {
                 SMSListScreen(
@@ -226,6 +232,7 @@ fun AppNavigation() {
                     onNavigateToRouterESim = { navController.navigate(Screen.RouterESim.route) },
                     onNavigateToSTK = { navController.navigate(Screen.STK.route) },
                     onNavigateToWiFi = { navController.navigate(Screen.WiFiSettings.route) },
+                    onNavigateToDualWifi = { navController.navigate(Screen.DualWifi.route) },
                     onNavigateToGuestWiFi = { navController.navigate(Screen.GuestWiFi.route) },
                     onNavigateToAPN = { navController.navigate(Screen.APN.route) },
                     onNavigateToLAN = { navController.navigate(Screen.LANSettings.route) },
@@ -254,7 +261,7 @@ fun AppNavigation() {
                     onBack = { navController.popBackStack() },
                     onOpenWireGuard = { navController.navigate(Screen.WireGuard.route) },
                     onOpenXray = { navController.navigate(Screen.Xray.route) },
-                    onOpenSplit = { navController.navigate(Screen.Dashboard.route) },
+                    onOpenSplit = { navController.navigate(Screen.DualWifi.route) },
                 )
             }
             composable(Screen.DataUsage.route) {

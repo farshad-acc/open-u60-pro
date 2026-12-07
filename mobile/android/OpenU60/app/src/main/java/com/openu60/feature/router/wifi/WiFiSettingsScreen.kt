@@ -12,7 +12,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.openu60.core.model.WiFiConfig
@@ -188,7 +190,9 @@ private fun BandCard(
             }
             Spacer(modifier = Modifier.height(8.dp))
 
-            OutlinedTextField(value = ssid, onValueChange = onSsidChange, label = { Text(stringResource(R.string.t_ssid_a5eb8eda)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OutlinedTextField(value = ssid, onValueChange = onSsidChange, label = { Text(stringResource(R.string.t_ssid_a5eb8eda)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(value = password, onValueChange = onPasswordChange, label = { Text(stringResource(R.string.t_password_8be3c943)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Spacer(modifier = Modifier.height(8.dp))

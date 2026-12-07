@@ -28,6 +28,7 @@ fun RouterSettingsListScreen(
     onNavigateToRouterESim: () -> Unit,
     onNavigateToSTK: () -> Unit,
     onNavigateToWiFi: () -> Unit,
+    onNavigateToDualWifi: () -> Unit = {},
     onNavigateToGuestWiFi: () -> Unit,
     onNavigateToAPN: () -> Unit,
     onNavigateToLAN: () -> Unit,
@@ -71,6 +72,7 @@ fun RouterSettingsListScreen(
 
             SectionHeader(stringResource(R.string.topic_wifi))
             SettingsItem(Icons.Default.Wifi, stringResource(R.string.t_wifi_settings_29bfa125), onClick = onNavigateToWiFi)
+            SettingsItem(Icons.Default.Wifi, stringResource(R.string.two_wifi), onClick = onNavigateToDualWifi)
             SettingsItem(Icons.Default.WifiTethering, stringResource(R.string.t_guest_wifi_c22ff693), onClick = onNavigateToGuestWiFi)
             SettingsItem(Icons.Default.Wifi, "WPS, channel, NFC, MAC filter, mesh", onClick = { onNavigateToStock("wifi") })
 

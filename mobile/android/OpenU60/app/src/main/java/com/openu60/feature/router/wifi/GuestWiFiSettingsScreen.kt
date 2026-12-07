@@ -12,6 +12,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,13 +96,15 @@ fun GuestWiFiSettingsScreen(
                         Text(stringResource(R.string.t_settings_c7f73bb5), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        OutlinedTextField(
-                            value = state.config.ssid,
-                            onValueChange = { viewModel.updateConfig(state.config.copy(ssid = it)) },
-                            label = { Text(stringResource(R.string.t_ssid_a5eb8eda)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            OutlinedTextField(
+                                value = state.config.ssid,
+                                onValueChange = { viewModel.updateConfig(state.config.copy(ssid = it)) },
+                                label = { Text(stringResource(R.string.t_ssid_a5eb8eda)) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = state.config.key,

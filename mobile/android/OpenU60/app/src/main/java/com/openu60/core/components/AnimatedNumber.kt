@@ -10,6 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -51,10 +54,16 @@ private fun SingleDigitReel(
     isAnimated: Boolean,
     animationDurationMs: Int,
 ) {
-    val tnum = remember(style) { style.copy(fontFeatureSettings = "tnum") }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val slotSizePx = remember(tnum) { measurer.measure("8", tnum).size }
+    val slotSizePx = remember(style) {
+        val measured = measurer.measure("8", style).size
+        if (measured.width <= 0 || measured.height <= 0) {
+            measurer.measure("8", style.copy(fontFeatureSettings = null)).size
+        } else {
+            measured
+        }
+    }
     val slotHeightDp: Dp = with(density) { slotSizePx.height.toDp() }
     val slotWidthDp: Dp = with(density) { slotSizePx.width.toDp() }
     val slotHeightPx = slotSizePx.height.toFloat()
@@ -99,7 +108,7 @@ private fun SingleDigitReel(
             for (i in 0 until TOTAL_SLOTS) {
                 Text(
                     text = "${i % DIGITS_PER_SET}",
-                    style = tnum,
+                    style = style,
                     color = color,
                     modifier = Modifier.height(slotHeightDp),
                 )
@@ -182,6 +191,7 @@ private fun AnimatedNumberRow(
 
     LaunchedEffect(Unit) { isAnimated = true }
 
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(modifier = modifier) {
         if (prefix != null) {
             Text(text = prefix, style = style, color = resolvedColor)
@@ -210,6 +220,7 @@ private fun AnimatedNumberRow(
             Text(text = suffix, style = style, color = resolvedColor)
         }
     }
+    }
 }
 
 // MARK: - Element building
@@ -227,7 +238,7 @@ private fun buildIntElements(absValue: Int, separator: String?): List<DigitEleme
 }
 
 private fun buildDoubleElements(absValue: Double, decimalPlaces: Int): List<DigitElement> {
-    val formatted = String.format("%.${decimalPlaces}f", absValue)
+    val formatted = String.format(Locale.US, "%.${decimalPlaces}f", absValue)
     return formatted.reversed().mapIndexed { index, char ->
         DigitElement(id = index, value = char.toString(), isDigit = char.isDigit())
     }.reversed()

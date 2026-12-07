@@ -442,14 +442,10 @@ object DeviceParser {
         return FormattedValue(number = roundTo(raw, dp), unit = unit, decimalPlaces = dp)
     }
 
-    fun formatSpeed(bytesPerSec: Double): String {
-        val c = speedComponents(bytesPerSec)
-        return "%.${c.decimalPlaces}f${c.unit.trim()}".format(c.number)
-    }
+    fun formatSpeed(bytesPerSec: Double): String = com.openu60.core.format.DisplayFormat.speed(bytesPerSec)
 
     fun formatBytes(bytes: Long): String {
-        val c = bytesComponents(bytes)
-        return "%.${c.decimalPlaces}f${c.unit.trim()}".format(c.number)
+        return com.openu60.core.format.DisplayFormat.bytes(bytes)
     }
 
     // MARK: - Helpers

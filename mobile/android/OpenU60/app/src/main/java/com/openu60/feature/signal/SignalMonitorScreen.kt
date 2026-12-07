@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.openu60.core.components.AnimatedNumber
+import com.openu60.core.format.DisplayFormat
 import com.openu60.core.network.AuthState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,11 +90,11 @@ fun SignalMonitorScreen(
                         title = "5G NR",
                         badge = if (nrCaActive) "${1 + nr.sccCarriers.size} CC" else null,
                         rows = listOf(
-                            SignalRow("RSRP", nr.rsrp?.let { "${it.toInt()} dBm" } ?: "--", rsrpColor(nr.rsrp), numericValue = nr.rsrp?.toInt(), numericSuffix = " dBm"),
+                            SignalRow("RSRP", nr.rsrp?.let { DisplayFormat.dbm(it.toInt()) } ?: "--", rsrpColor(nr.rsrp)),
                             SignalRow("RSRQ", nr.rsrq?.let { "${it.toInt()} dB" } ?: "--", numericValue = nr.rsrq?.toInt(), numericSuffix = " dB"),
                             SignalRow("SINR", nr.sinr?.let { "${it.toInt()} dB" } ?: "--", sinrColor(nr.sinr), numericValue = nr.sinr?.toInt(), numericSuffix = " dB"),
-                            SignalRow("RSSI", nr.rssi?.let { "${it.toInt()} dBm" } ?: "--", numericValue = nr.rssi?.toInt(), numericSuffix = " dBm"),
-                            SignalRow("Band", if (nr.band.isNotBlank()) "n${nr.band}${if (nrCaActive) " · PCC" else ""}" else "--"),
+                            SignalRow("RSSI", nr.rssi?.let { DisplayFormat.dbm(it.toInt()) } ?: "--"),
+                            SignalRow("Band", if (nr.band.isNotBlank()) DisplayFormat.bandChip(nr.band, nr = true) + if (nrCaActive) " · PCC" else "" else "--"),
                             SignalRow("PCI", nr.pci.ifBlank { "--" }),
                             SignalRow("Cell ID", nr.cellID.ifBlank { "--" }),
                             SignalRow("ARFCN", nr.channel.ifBlank { "--" }),
@@ -115,11 +116,11 @@ fun SignalMonitorScreen(
                         badgeColor = if (showNR) Color(0xFFFF9800) else Color(0xFF2196F3),
                         secondBadge = if (lteCaActive) "${1 + lte.sccCarriers.size} CC" else null,
                         rows = listOf(
-                            SignalRow("RSRP", lte.rsrp?.let { "${it.toInt()} dBm" } ?: "--", rsrpColor(lte.rsrp), numericValue = lte.rsrp?.toInt(), numericSuffix = " dBm"),
+                            SignalRow("RSRP", lte.rsrp?.let { DisplayFormat.dbm(it.toInt()) } ?: "--", rsrpColor(lte.rsrp)),
                             SignalRow("RSRQ", lte.rsrq?.let { "${it.toInt()} dB" } ?: "--", numericValue = lte.rsrq?.toInt(), numericSuffix = " dB"),
                             SignalRow("SINR", lte.sinr?.let { "${it.toInt()} dB" } ?: "--", sinrColor(lte.sinr), numericValue = lte.sinr?.toInt(), numericSuffix = " dB"),
-                            SignalRow("RSSI", lte.rssi?.let { "${it.toInt()} dBm" } ?: "--", numericValue = lte.rssi?.toInt(), numericSuffix = " dBm"),
-                            SignalRow("Band", if (lte.band.isNotBlank()) "B${lte.band}${if (lteCaActive) " · PCC" else ""}" else "--"),
+                            SignalRow("RSSI", lte.rssi?.let { DisplayFormat.dbm(it.toInt()) } ?: "--"),
+                            SignalRow("Band", if (lte.band.isNotBlank()) DisplayFormat.bandChip(lte.band, nr = false) + if (lteCaActive) " · PCC" else "" else "--"),
                             SignalRow("PCI", lte.pci.ifBlank { "--" }),
                             SignalRow("Cell ID", lte.cellID.ifBlank { "--" }),
                             SignalRow("EARFCN", lte.earfcn.ifBlank { "--" }),
@@ -136,7 +137,7 @@ fun SignalMonitorScreen(
                     SignalPanel(
                         title = "WCDMA",
                         rows = listOf(
-                            SignalRow("RSCP", wcdma.rscp?.let { "${it.toInt()} dBm" } ?: "--", numericValue = wcdma.rscp?.toInt(), numericSuffix = " dBm"),
+                            SignalRow("RSCP", wcdma.rscp?.let { DisplayFormat.dbm(it.toInt()) } ?: "--"),
                             SignalRow("Ec/Io", wcdma.ecio?.let { "${it.toInt()} dB" } ?: "--", numericValue = wcdma.ecio?.toInt(), numericSuffix = " dB"),
                         ),
                     )
@@ -279,13 +280,13 @@ private fun RSRPHistoryCard(history: List<com.openu60.core.model.SignalSnapshot>
 
             if (nrValues.isNotEmpty()) {
                 Text(
-                    "NR: min ${nrValues.min().toInt()} / avg ${nrValues.average().toInt()} / max ${nrValues.max().toInt()} dBm",
+                    DisplayFormat.ltr("NR: min ${nrValues.min().toInt()} / avg ${nrValues.average().toInt()} / max ${nrValues.max().toInt()} dBm"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             if (lteValues.isNotEmpty()) {
                 Text(
-                    "LTE: min ${lteValues.min().toInt()} / avg ${lteValues.average().toInt()} / max ${lteValues.max().toInt()} dBm",
+                    DisplayFormat.ltr("LTE: min ${lteValues.min().toInt()} / avg ${lteValues.average().toInt()} / max ${lteValues.max().toInt()} dBm"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -338,7 +339,7 @@ private fun SCCCarrierSection(carrier: com.openu60.core.model.LTECarrier) {
         }
         Text(
             buildString {
-                if (carrier.band.isNotBlank()) append("B${carrier.band}")
+                if (carrier.band.isNotBlank()) append(DisplayFormat.bandChip(carrier.band, nr = false))
                 if (carrier.pci.isNotBlank()) append(" · PCI ${carrier.pci}")
                 if (carrier.bandwidth.isNotBlank()) append(" · BW ${carrier.bandwidth}")
             }.ifBlank { "--" },
@@ -349,7 +350,7 @@ private fun SCCCarrierSection(carrier: com.openu60.core.model.LTECarrier) {
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("RSRP ${carrier.rsrp?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall, color = rsrpColor(carrier.rsrp))
+            Text(carrier.rsrp?.let { "RSRP ${DisplayFormat.dbm(it.toInt())}" } ?: "RSRP --", style = MaterialTheme.typography.bodySmall, color = rsrpColor(carrier.rsrp))
             Text("RSRQ ${carrier.rsrq?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall)
             Text("SINR ${carrier.sinr?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall, color = sinrColor(carrier.sinr))
             Text("RSSI ${carrier.rssi?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall)

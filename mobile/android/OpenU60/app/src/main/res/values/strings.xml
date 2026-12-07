@@ -411,4 +411,23 @@
     <string name="direct_network">Direct network</string>
     <string name="vpn_password">VPN password</string>
     <string name="direct_password">Direct password</string>
+    <string name="dashboard_connected">Internet is connected</string>
+    <string name="dashboard_battery_short">Battery</string>
+    <string name="dashboard_temp">Temp</string>
+    <string name="dashboard_speed">Live speed</string>
+    <string name="dashboard_down">Download</string>
+    <string name="dashboard_up">Upload</string>
+    <string name="dashboard_network_mode">Network mode</string>
+    <string name="dashboard_apn_dns">APN and DNS are on their own screens</string>
+    <string name="dashboard_devices_short">Connected devices</string>
+    <string name="dashboard_usage">Usage</string>
+    <string name="dashboard_uptime">Uptime</string>
+    <string name="dashboard_data_tile">Data</string>
+    <string name="dashboard_wifi_tile">Wi-Fi</string>
+    <string name="dashboard_restart">Restart</string>
+    <string name="dashboard_hold">Hold</string>
+    <string name="dashboard_on">On</string>
+    <string name="dashboard_off">Off</string>
+    <string name="dashboard_no_vpn">No tunnel</string>
+    <string name="dual_wifi_lead">One network through the tunnel, one direct.</string>
 </resources>

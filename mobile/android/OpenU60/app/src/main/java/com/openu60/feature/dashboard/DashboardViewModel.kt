@@ -90,9 +90,11 @@ class DashboardViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch { fetchAll() }
+        loadVpnChoices()
     }
 
     private fun startPolling() {
+        loadVpnChoices()
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             while (isActive) {
@@ -435,6 +437,16 @@ class DashboardViewModel @Inject constructor(
                 vpnMessage.value = null
             } catch (e: Exception) {
                 vpnMessage.value = e.message
+            }
+        }
+    }
+
+    fun reboot() {
+        viewModelScope.launch {
+            try {
+                client.postJSON("/api/device/reboot", emptyMap())
+            } catch (e: Exception) {
+                error.value = e.message
             }
         }
     }
