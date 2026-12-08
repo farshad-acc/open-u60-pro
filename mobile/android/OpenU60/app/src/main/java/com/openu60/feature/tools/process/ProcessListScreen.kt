@@ -66,7 +66,7 @@ fun ProcessListScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshBox(
-            isRefreshing = state.isLoading && state.processes.isEmpty(),
+            isRefreshing = state.isLoading,
             onRefresh = { viewModel.refresh() },
             modifier = Modifier
                 .fillMaxSize()

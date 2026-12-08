@@ -45,6 +45,7 @@ class SignalMonitorViewModel @Inject constructor(
 
     private var pollingJob: Job? = null
     private val maxHistory = 60
+    private var hasLoaded = false
 
     init {
         viewModelScope.launch {
@@ -59,14 +60,14 @@ class SignalMonitorViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { fetchSignal() }
+        viewModelScope.launch { fetchSignal(showIndicator = true) }
     }
 
     private fun startPolling() {
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             while (isActive) {
-                fetchSignal()
+                fetchSignal(showIndicator = !hasLoaded)
                 delay(authManager.pollInterval * 1000L)
             }
         }
@@ -77,8 +78,10 @@ class SignalMonitorViewModel @Inject constructor(
         pollingJob = null
     }
 
-    private suspend fun fetchSignal() {
-        _state.value = _state.value.copy(isLoading = true, error = null)
+    private suspend fun fetchSignal(showIndicator: Boolean) {
+        if (showIndicator) {
+            _state.value = _state.value.copy(isLoading = true, error = null)
+        }
         try {
             val data = agentClient.getJSON("/api/network/signal")
             val result = SignalParser.parseNetInfo(data)
@@ -98,13 +101,16 @@ class SignalMonitorViewModel @Inject constructor(
                 history = newHistory,
                 isLoading = false,
             )
+            hasLoaded = true
         } catch (e: AgentError.Unauthorized) {
             if (authManager.reauthenticate()) {
-                fetchSignal()
+                fetchSignal(showIndicator)
             } else {
+                hasLoaded = true
                 _state.value = _state.value.copy(isLoading = false, error = "Session expired")
             }
         } catch (e: Exception) {
+            hasLoaded = true
             _state.value = _state.value.copy(isLoading = false, error = e.message)
         }
     }

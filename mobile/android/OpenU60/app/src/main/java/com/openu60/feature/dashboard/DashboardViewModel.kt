@@ -67,7 +67,9 @@ class DashboardViewModel @Inject constructor(
     val vpnMessage = MutableStateFlow<String?>(null)
 
     // UI state
-    val isLoading = MutableStateFlow(false)
+    /** Pull-to-refresh and the first load only. Background polls stay false. */
+    val isRefreshing = MutableStateFlow(false)
+    private var hasLoaded = false
     val error = MutableStateFlow<String?>(null)
     val lastUpdated = MutableStateFlow(0L)
 
@@ -93,7 +95,15 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { fetchAll() }
+        viewModelScope.launch {
+            isRefreshing.value = true
+            try {
+                fetchAll()
+            } finally {
+                hasLoaded = true
+                isRefreshing.value = false
+            }
+        }
         loadVpnChoices()
     }
 
@@ -101,6 +111,15 @@ class DashboardViewModel @Inject constructor(
         loadVpnChoices()
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
+            if (!hasLoaded) {
+                isRefreshing.value = true
+                try {
+                    fetchAll()
+                } finally {
+                    hasLoaded = true
+                    isRefreshing.value = false
+                }
+            }
             while (isActive) {
                 fetchAll()
                 delay(authManager.pollInterval * 1000L)
@@ -114,7 +133,6 @@ class DashboardViewModel @Inject constructor(
     }
 
     private suspend fun fetchAll() {
-        isLoading.value = true
         error.value = null
         try {
             fetchSignal()
@@ -163,7 +181,6 @@ class DashboardViewModel @Inject constructor(
         } catch (e: Exception) {
             error.value = e.message ?: "Unknown error"
         }
-        isLoading.value = false
     }
 
     private suspend fun fetchSignal() {

@@ -25,7 +25,7 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val authState by viewModel.authState.collectAsState()
-    val isLoading by viewModel.isLoading.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val error by viewModel.error.collectAsState()
     val nrSignal by viewModel.nrSignal.collectAsState()
     val lteSignal by viewModel.lteSignal.collectAsState()
@@ -77,7 +77,7 @@ fun DashboardScreen(
     }
 
     PullToRefreshBox(
-        isRefreshing = isLoading,
+        isRefreshing = isRefreshing,
         onRefresh = { viewModel.refresh() },
         modifier = Modifier.fillMaxSize(),
     ) {
