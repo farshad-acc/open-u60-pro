@@ -440,4 +440,26 @@
     <string name="dashboard_sms_unread">Unread</string>
     <string name="dashboard_auto">Auto</string>
     <string name="dashboard_vpn_lead">Pick one tunnel, or turn them off.</string>
+    <string name="dash_status_ok">Everything looks fine. The tunnel is up and the signal is good.</string>
+    <string name="dash_status_off">The tunnel is off.</string>
+    <string name="dash_status_weak">The signal is weak.</string>
+    <string name="dash_updated">Updated %1$s s ago</string>
+    <string name="link_title">Link tools</string>
+    <string name="link_health">Tunnel health</string>
+    <string name="link_dns">DNS leak test</string>
+    <string name="link_home">Connect Home</string>
+    <string name="link_devices">Per-device routing</string>
+    <string name="link_sta">Wi-Fi uplink</string>
+    <string name="link_iran">Iran direct list</string>
+    <string name="link_wizard">Tunnel setup</string>
+    <string name="link_race">Race profiles</string>
+    <string name="link_rotate">Rotate endpoint</string>
+    <string name="wizard_step_protocol">1. Protocol</string>
+    <string name="wizard_step_endpoint">2. Endpoint</string>
+    <string name="wizard_step_save">3. Save on the router</string>
+    <string name="guest_share">Share guest Wi-Fi</string>
+    <string name="guest_share_exp">This code expires in 10 minutes.</string>
+    <string name="signal_hint_good">Stay on this band.</string>
+    <string name="signal_hint_weak">A lower band may be steadier.</string>
+    <string name="signal_export">Export CSV</string>
 </resources>

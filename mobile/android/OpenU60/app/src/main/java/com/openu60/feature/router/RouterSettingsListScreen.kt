@@ -29,6 +29,7 @@ fun RouterSettingsListScreen(
     onNavigateToSTK: () -> Unit,
     onNavigateToWiFi: () -> Unit,
     onNavigateToDualWifi: () -> Unit = {},
+    onNavigateToLink: () -> Unit = {},
     onNavigateToGuestWiFi: () -> Unit,
     onNavigateToAPN: () -> Unit,
     onNavigateToLAN: () -> Unit,
@@ -69,6 +70,7 @@ fun RouterSettingsListScreen(
             SettingsItem(Icons.Default.VpnLock, stringResource(R.string.t_wireguard_5edc9fed), onClick = onNavigateToWireGuard)
             SettingsItem(Icons.Default.Security, stringResource(R.string.t_v2ray_xray_6b81ee5e), onClick = onNavigateToXray)
             SettingsItem(Icons.Default.VpnKey, stringResource(R.string.t_alg_sip_passthrough_3fcb479a), onClick = onNavigateToVPNPassthrough)
+            SettingsItem(Icons.Default.Hub, stringResource(R.string.link_title), onClick = onNavigateToLink)
 
             SectionHeader(stringResource(R.string.topic_wifi))
             SettingsItem(Icons.Default.Wifi, stringResource(R.string.t_wifi_settings_29bfa125), onClick = onNavigateToWiFi)

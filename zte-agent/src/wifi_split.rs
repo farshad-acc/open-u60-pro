@@ -176,6 +176,7 @@ fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
     clear_rules();
     ACTIVE.store(false, Ordering::SeqCst);
     if !config.enabled {
+        clear_rules();
         let _ = ubus::uci_set_no_commit("wireless.main_2g.disabled", "0");
         let _ = ubus::uci_set_no_commit("wireless.main_5g.disabled", "0");
         let _ = ubus::uci_commit("wireless");
@@ -326,8 +327,54 @@ fn install_rules() -> Result<(), String> {
             "rule", "add", "fwmark", "0x60", "lookup", "100", "pref", "100",
         ],
     )?;
+    install_tunnel_policy_rules();
     install_guest_dns(&guests);
+    crate::wireguard::hold_lan_ipv6("split");
     Ok(())
+}
+
+const POLICY_STATE: &str = "/data/local/tmp/openu60_split_policy.json";
+
+fn install_tunnel_policy_rules() {
+    let (dns, sources) = crate::wireguard::split_route_targets();
+    for address in dns.iter().chain(sources.iter()) {
+        let kind = if dns.iter().any(|item| item == address) {
+            "to"
+        } else {
+            "from"
+        };
+        let pref = if kind == "to" { "99" } else { "98" };
+        let _ = run(
+            "ip",
+            &["rule", "del", kind, address, "lookup", "100", "pref", pref],
+        );
+        let _ = run(
+            "ip",
+            &["rule", "add", kind, address, "lookup", "100", "pref", pref],
+        );
+    }
+    let _ = std::fs::write(
+        POLICY_STATE,
+        serde_json::json!({"to": dns, "from": sources}).to_string(),
+    );
+}
+
+fn clear_policy_rules() {
+    let text = std::fs::read_to_string(POLICY_STATE).unwrap_or_default();
+    let value: Value = serde_json::from_str(&text).unwrap_or(serde_json::json!({}));
+    for (kind, pref) in [("to", "99"), ("from", "98")] {
+        if let Some(list) = value.get(kind).and_then(Value::as_array) {
+            for item in list {
+                if let Some(address) = item.as_str() {
+                    let _ = run(
+                        "ip",
+                        &["rule", "del", kind, address, "lookup", "100", "pref", pref],
+                    );
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_file(POLICY_STATE);
 }
 
 fn ensure_jump(table: &str, chain: &str) -> Result<(), String> {
@@ -415,6 +462,8 @@ fn carrier_dns() -> Option<String> {
 }
 
 fn clear_rules() {
+    clear_policy_rules();
+    crate::wireguard::release_lan_ipv6("split");
     let _ = run(
         "iptables",
         &["-t", "mangle", "-D", "PREROUTING", "-j", "OPENU60_SPLIT"],

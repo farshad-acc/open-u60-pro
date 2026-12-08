@@ -66,6 +66,8 @@ class DashboardPreviewTest {
                         onOpenDualWifi = {},
                         onOpenSignal = {},
                         onReboot = {},
+                        statusLine = "همه‌چیز سالم است · تونل وصل · سیگنال خوب",
+                        updatedLabel = "به‌روز شده ۳ ثانیه پیش",
                     )
                     OpenBottomBar(selectedRoute = "dashboard", onSelect = {})
                 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.openu60.core.model.GuestWiFiConfig
+import com.openu60.core.format.DisplayFormat
 import com.openu60.core.model.WiFiConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -186,6 +187,9 @@ fun GuestWiFiSettingsScreen(
                             }
                         }
 
+                        Text(stringResource(R.string.guest_share), fontWeight = FontWeight.Bold)
+                        Text(DisplayFormat.ltr(state.config.ssid), fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.guest_share_exp))
                         if (state.remainingSeconds > 0) {
                             Spacer(modifier = Modifier.height(8.dp))
                             val mins = state.remainingSeconds / 60

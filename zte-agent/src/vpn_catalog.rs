@@ -21,6 +21,7 @@ pub fn catalog(state: &AppState) -> (u16, Value) {
                 stock_tunnel("gre", "GRE"),
                 stock_tunnel("ipsec", "IPsec"),
                 stock_tunnel("l2tpv3", "L2TPv3"),
+                tunnel("amneziawg", "AmneziaWG", true, &serde_json::json!({"configured": true, "enabled": false})),
             ],
             "unsupported": [
                 unsupported("subscription", "Subscription"),
@@ -49,6 +50,7 @@ pub fn select(state: &AppState, body: &[u8]) -> (u16, Value) {
         "l2tp" | "pptp" | "gre" | "ipsec" | "l2tpv3" => {
             crate::stock_panel::tunnel_handle(id, "connect")
         }
+        "amneziawg" => crate::link_suite::note_selected("amneziawg"),
         "off" => {
             quiet_disable_wireguard(state);
             quiet_disable_xray(state);
@@ -69,7 +71,7 @@ pub fn select(state: &AppState, body: &[u8]) -> (u16, Value) {
 pub fn is_supported_tunnel(id: &str) -> bool {
     matches!(
         id,
-        "wireguard" | "xray" | "off" | "l2tp" | "pptp" | "gre" | "ipsec" | "l2tpv3"
+        "wireguard" | "xray" | "amneziawg" | "off" | "l2tp" | "pptp" | "gre" | "ipsec" | "l2tpv3"
     )
 }
 
@@ -130,6 +132,7 @@ mod tests {
         assert!(is_supported_tunnel("off"));
         assert!(is_supported_tunnel("l2tp"));
         assert!(is_supported_tunnel("l2tpv3"));
+        assert!(is_supported_tunnel("amneziawg"));
         assert!(!is_supported_tunnel("kill_switch"));
     }
 }

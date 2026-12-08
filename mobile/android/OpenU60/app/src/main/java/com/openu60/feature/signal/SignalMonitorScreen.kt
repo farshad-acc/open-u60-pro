@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.Button
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,6 +59,21 @@ fun SignalMonitorScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val hint = if ((state.nr.rsrp ?: state.lte.rsrp ?: -140.0) > -100 && (state.nr.sinr ?: state.lte.sinr ?: 0.0) > 8) {
+                    stringResource(R.string.signal_hint_good)
+                } else {
+                    stringResource(R.string.signal_hint_weak)
+                }
+                Text(hint)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Button(onClick = {
+                    val csv = "unix,rsrp,sinr,band\n${System.currentTimeMillis()},${state.nr.rsrp ?: ""},${state.nr.sinr ?: ""},${state.nr.band}\n"
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/csv"
+                        putExtra(android.content.Intent.EXTRA_TEXT, csv)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(send, "CSV"))
+                }) { Text(stringResource(R.string.signal_export)) }
                 if (state.error != null) {
                     Card(
                         colors = CardDefaults.cardColors(

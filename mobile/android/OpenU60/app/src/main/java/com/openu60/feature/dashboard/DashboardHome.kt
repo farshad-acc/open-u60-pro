@@ -75,6 +75,8 @@ fun DashboardHome(
     usageCap: Long = 0L,
     unreadSms: Int = 0,
     pickerInitiallyOpen: Boolean = false,
+    statusLine: String = "",
+    updatedLabel: String = "",
     modifier: Modifier = Modifier,
 ) {
     var showVpn by remember { mutableStateOf(pickerInitiallyOpen) }
@@ -110,6 +112,8 @@ fun DashboardHome(
                 onOpenDualWifi = onOpenDualWifi,
                 onOpenSignal = onOpenSignal,
                 onReboot = { showReboot = true },
+                statusLine = statusLine,
+                updatedLabel = updatedLabel,
             )
             DashboardRest(
                 operator = operator,
@@ -176,6 +180,8 @@ fun DashboardTop(
     onOpenDualWifi: () -> Unit,
     onOpenSignal: () -> Unit,
     onReboot: () -> Unit,
+    statusLine: String = "",
+    updatedLabel: String = "",
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -187,6 +193,12 @@ fun DashboardTop(
                     .padding(14.dp),
             ) {
                 Text(stringResource(R.string.dashboard_connected), color = Green, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                if (statusLine.isNotBlank()) {
+                    Text(statusLine, color = TextC, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (updatedLabel.isNotBlank()) {
+                    Text(updatedLabel, color = Muted, fontSize = 10.sp)
+                }
                 Text(
                     if (activeName != null) DisplayFormat.ltr(activeName) else stringResource(R.string.dashboard_no_vpn),
                     color = TextC,

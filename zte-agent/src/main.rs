@@ -27,6 +27,7 @@ mod handlers;
 mod httpd;
 mod key_log;
 mod lan_test;
+mod link_suite;
 mod live_activity;
 mod modem_ext;
 mod network_ext;
@@ -175,6 +176,7 @@ fn main() {
     state.ttl.start(ttl_wan_rx);
     state.wireguard.start(wireguard_wan_rx);
     crate::wifi_split::boot(&state);
+    crate::wireguard::restart_dns_if_snippet_present();
     state.xray.start(xray_wan_rx);
     state.ota.start();
     state.oos_policy.start(

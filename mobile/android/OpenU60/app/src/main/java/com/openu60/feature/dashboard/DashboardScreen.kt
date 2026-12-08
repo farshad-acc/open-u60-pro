@@ -46,6 +46,23 @@ fun DashboardScreen(
     val vpnSsid by viewModel.vpnSsid.collectAsState()
     val directSsid by viewModel.directSsid.collectAsState()
     val vpnChoices by viewModel.vpnChoices.collectAsState()
+    val lastUpdated by viewModel.lastUpdated.collectAsState()
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lastUpdated) {
+        while (true) {
+            kotlinx.coroutines.delay(1000)
+            tick++
+        }
+    }
+    val ago = if (lastUpdated == 0L) "—" else ((System.currentTimeMillis() - lastUpdated) / 1000).toString()
+    val rsrp = nrSignal.rsrp ?: lteSignal.rsrp
+    val tunnelUp = vpnChoices.any { it["enabled"] == true || it["active"] == true }
+    val statusLine = when {
+        !tunnelUp -> stringResource(R.string.dash_status_off)
+        rsrp != null && rsrp < -110 -> stringResource(R.string.dash_status_weak)
+        else -> stringResource(R.string.dash_status_ok)
+    }
+    val updatedLabel = stringResource(R.string.dash_updated, ago) + if (tick < 0) "" else ""
 
     if (authState != AuthState.LOGGED_IN) {
         Box(
@@ -141,6 +158,8 @@ fun DashboardScreen(
                 speedHistory = viewModel.speedHistory.collectAsState().value,
                 usageUsed = viewModel.usageUsed.collectAsState().value,
                 usageCap = viewModel.usageCap.collectAsState().value,
+                statusLine = statusLine,
+                updatedLabel = updatedLabel,
                 modifier = Modifier.weight(1f),
             )
         }

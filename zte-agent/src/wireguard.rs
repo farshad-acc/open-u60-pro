@@ -31,6 +31,7 @@ const INTERFACE: &str = "wg-u60";
 const LAN_INTERFACE: &str = "br-lan";
 const FORWARD_CHAIN: &str = "OPENU60_WG_FORWARD";
 const NAT_CHAIN: &str = "OPENU60_WG_NAT";
+const MSS_CHAIN: &str = "OPENU60_WG_MSS";
 const MAX_CONFIG_BYTES: usize = 64 * 1024;
 const MAX_PEERS: usize = 16;
 const MAX_ALLOWED_IPS: usize = 64;
@@ -116,7 +117,7 @@ impl Default for Config {
             private_key: String::new(),
             addresses: Vec::new(),
             dns: Vec::new(),
-            mtu: 1420,
+            mtu: 1280,
             listen_port: None,
             peers: Vec::new(),
         }
@@ -826,7 +827,7 @@ fn apply_tunnel(
         })?;
         delete_routes(previous);
         remove_dns_snippet_best_effort();
-        restore_lan_ipv6();
+        release_lan_ipv6("wg");
         crate::sleep_hold::sync(crate::sleep_hold::xray_config_enabled());
         return Ok(ApplyOutcome {
             dns_applied: false,
@@ -896,7 +897,7 @@ fn apply_tunnel(
     if let Err(error) = install_bypass(&plan, wan.as_ref(), &mut Vec::new()) {
         eprintln!("[wireguard] carrier DNS bypass refresh failed: {error}");
     }
-    suppress_lan_ipv6();
+    hold_lan_ipv6("wg");
     crate::sleep_hold::sync(true);
     crate::wifi_split::refresh();
     match apply_dns_snippet(&config.dns) {
@@ -1296,15 +1297,22 @@ fn apply_dns_snippet(dns: &[String]) -> Result<DnsApply, String> {
 
 const IPV6_STATE: &str = "/data/local/tmp/wireguard_ipv6.json";
 
-fn suppress_lan_ipv6() {
-    if Path::new(IPV6_STATE).exists() {
+/// Disable LAN RA and DHCPv6 while any holder (the tunnel, or the WireGuard
+/// SSID) is active. The saved switch is restored only when the last holder
+/// releases it, so one path cannot turn IPv6 back on under the other.
+pub fn hold_lan_ipv6(holder: &str) {
+    let mut value = read_ipv6_state();
+    let mut holders = holders_of(&value);
+    if holders.iter().any(|item| item == holder) {
         return;
     }
-    let saved = serde_json::json!({
-        "ra": crate::ubus::uci_get("dhcp.lan.ra").unwrap_or_default(),
-        "dhcpv6": crate::ubus::uci_get("dhcp.lan.dhcpv6").unwrap_or_default(),
-    });
-    if fs::write(IPV6_STATE, saved.to_string()).is_err() {
+    if holders.is_empty() {
+        value["ra"] = Value::String(crate::ubus::uci_get("dhcp.lan.ra").unwrap_or_default());
+        value["dhcpv6"] = Value::String(crate::ubus::uci_get("dhcp.lan.dhcpv6").unwrap_or_default());
+    }
+    holders.push(holder.to_string());
+    value["holders"] = Value::Array(holders.into_iter().map(Value::String).collect());
+    if fs::write(IPV6_STATE, value.to_string()).is_err() {
         return;
     }
     let _ = crate::ubus::uci_set_no_commit("dhcp.lan.ra", "disabled");
@@ -1312,14 +1320,17 @@ fn suppress_lan_ipv6() {
     let _ = crate::ubus::uci_commit("dhcp");
 }
 
-fn restore_lan_ipv6() {
-    let Ok(text) = fs::read_to_string(IPV6_STATE) else {
+pub fn release_lan_ipv6(holder: &str) {
+    let mut value = read_ipv6_state();
+    let holders: Vec<String> = holders_of(&value)
+        .into_iter()
+        .filter(|item| item != holder)
+        .collect();
+    if !holders.is_empty() {
+        value["holders"] = Value::Array(holders.into_iter().map(Value::String).collect());
+        let _ = fs::write(IPV6_STATE, value.to_string());
         return;
-    };
-    let Ok(value) = serde_json::from_str::<Value>(&text) else {
-        let _ = fs::remove_file(IPV6_STATE);
-        return;
-    };
+    }
     if let Some(ra) = value.get("ra").and_then(Value::as_str) {
         if !ra.is_empty() {
             let _ = crate::ubus::uci_set_no_commit("dhcp.lan.ra", ra);
@@ -1332,6 +1343,26 @@ fn restore_lan_ipv6() {
     }
     let _ = crate::ubus::uci_commit("dhcp");
     let _ = fs::remove_file(IPV6_STATE);
+}
+
+fn read_ipv6_state() -> Value {
+    fs::read_to_string(IPV6_STATE)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+fn holders_of(value: &Value) -> Vec<String> {
+    value
+        .get("holders")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 const WAN_POLLS: [Duration; 4] = [Duration::from_secs(2); 4];
@@ -1363,27 +1394,77 @@ fn remove_dns_snippet_best_effort() {
     }
 }
 
+/// SIGHUP (`reload`) does not pick up a new file under dnsmasq's conf-dir.
+/// Restart is what actually loads `wireguard-dns.conf`.
 fn reload_dnsmasq() -> Result<(), String> {
-    let reload = Command::new("/etc/init.d/dnsmasq").arg("reload").output();
-    if reload
-        .as_ref()
-        .ok()
-        .is_some_and(|output| output.status.success())
-    {
-        return Ok(());
-    }
     let restart = Command::new("/etc/init.d/dnsmasq")
         .arg("restart")
         .output()
-        .map_err(|error| format!("reload DNS: {error}"))?;
+        .map_err(|error| format!("restart DNS: {error}"))?;
     if restart.status.success() {
         Ok(())
     } else {
         Err(format!(
-            "reload DNS failed: {}",
+            "restart DNS failed: {}",
             String::from_utf8_lossy(&restart.stderr).trim()
         ))
     }
+}
+
+/// After boot, dnsmasq may already be running without the snippet that was
+/// written on the previous life of the agent.
+pub fn restart_dns_if_snippet_present() {
+    if Path::new(WG_DNS_PATH).exists() {
+        if let Err(error) = reload_dnsmasq() {
+            eprintln!("[wireguard] DNS snippet is present but dnsmasq did not restart: {error}");
+        }
+    }
+}
+
+/// 1420 is larger than this modem's cellular MTU (1358). Anything still stored
+/// as that old default is brought up at 1280. An owner-chosen value is kept.
+pub fn choose_tunnel_mtu(configured: u16) -> u16 {
+    if configured == 0 || configured == 1420 {
+        1280
+    } else {
+        configured.clamp(1280, 1500)
+    }
+}
+
+pub fn tunnel_mss(mtu: u16) -> u16 {
+    choose_tunnel_mtu(mtu).saturating_sub(40)
+}
+
+/// DNS addresses and the tunnel's own host addresses, for policy routing.
+/// The config file holds the private key; this returns only those addresses.
+pub fn split_route_targets() -> (Vec<String>, Vec<String>) {
+    let Ok(text) = fs::read_to_string(CONFIG_PATH) else {
+        return (Vec::new(), Vec::new());
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return (Vec::new(), Vec::new());
+    };
+    let dns = string_list(value.get("dns"));
+    let sources = string_list(value.get("addresses"))
+        .into_iter()
+        .filter_map(|item| item.split('/').next().map(str::to_string))
+        .filter(|item| !item.is_empty())
+        .collect();
+    (dns, sources)
+}
+
+fn string_list(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::trim))
+                .filter(|item| !item.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn load_runtime() -> (HashMap<String, SocketAddr>, Vec<IpAddr>) {
@@ -1456,7 +1537,7 @@ fn configure_interface(config: &Config) -> Result<(), String> {
         };
         run_required("ip", &[family, "address", "add", address, "dev", INTERFACE])?;
     }
-    let mtu = config.mtu.to_string();
+    let mtu = choose_tunnel_mtu(config.mtu).to_string();
     run_required("ip", &["link", "set", "dev", INTERFACE, "mtu", &mtu, "up"])?;
     for peer in &config.peers {
         for route in &peer.allowed_ips {
@@ -1474,7 +1555,7 @@ fn configure_interface(config: &Config) -> Result<(), String> {
         }
     }
     pin_captive_portal_checks()?;
-    install_firewall_rules()
+    install_firewall_rules(choose_tunnel_mtu(config.mtu))
 }
 
 fn pin_captive_portal_checks() -> Result<(), String> {
@@ -1495,7 +1576,7 @@ fn pin_captive_portal_checks() -> Result<(), String> {
     Ok(())
 }
 
-fn install_firewall_rules() -> Result<(), String> {
+fn install_firewall_rules(mtu: u16) -> Result<(), String> {
     ensure_chain("iptables", "filter", FORWARD_CHAIN)?;
     run_required(
         "iptables",
@@ -1558,7 +1639,39 @@ fn install_firewall_rules() -> Result<(), String> {
             "MASQUERADE",
         ],
     )?;
-    ensure_jump("iptables", "nat", "POSTROUTING", NAT_CHAIN)
+    ensure_jump("iptables", "nat", "POSTROUTING", NAT_CHAIN)?;
+    install_mss_clamp(mtu)
+}
+
+fn install_mss_clamp(mtu: u16) -> Result<(), String> {
+    let mss = tunnel_mss(mtu).to_string();
+    ensure_chain("iptables", "mangle", MSS_CHAIN)?;
+    run_required("iptables", &["-w", "2", "-t", "mangle", "-F", MSS_CHAIN])?;
+    for direction in ["-o", "-i"] {
+        run_required(
+            "iptables",
+            &[
+                "-w",
+                "2",
+                "-t",
+                "mangle",
+                "-A",
+                MSS_CHAIN,
+                direction,
+                INTERFACE,
+                "-p",
+                "tcp",
+                "--tcp-flags",
+                "SYN,RST",
+                "SYN",
+                "-j",
+                "TCPMSS",
+                "--set-mss",
+                &mss,
+            ],
+        )?;
+    }
+    ensure_jump("iptables", "mangle", "FORWARD", MSS_CHAIN)
 }
 
 fn clear_owned_state() -> Result<(), String> {
@@ -1566,6 +1679,7 @@ fn clear_owned_state() -> Result<(), String> {
     for (table, parent, chain) in [
         ("filter", "FORWARD", FORWARD_CHAIN),
         ("nat", "POSTROUTING", NAT_CHAIN),
+        ("mangle", "FORWARD", MSS_CHAIN),
     ] {
         if succeeds(
             "iptables",
@@ -1747,6 +1861,15 @@ mod tests {
         format!(
             "[Interface]\nPrivateKey = {PRIVATE}\nAddress = 10.8.0.2/32\nDNS = 10.8.0.1\n\n[Peer]\nPublicKey = {PUBLIC}\nEndpoint = vpn.example.com:51820\nAllowedIPs = {allowed}\nPersistentKeepalive = 25\n"
         )
+    }
+
+    #[test]
+    fn old_default_mtu_is_replaced_and_mss_is_forty_less() {
+        assert_eq!(choose_tunnel_mtu(1420), 1280);
+        assert_eq!(choose_tunnel_mtu(0), 1280);
+        assert_eq!(choose_tunnel_mtu(1360), 1360);
+        assert_eq!(tunnel_mss(1280), 1240);
+        assert_eq!(tunnel_mss(1420), 1240);
     }
 
     #[test]
