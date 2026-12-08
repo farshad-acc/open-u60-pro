@@ -130,7 +130,15 @@ fun SchedulerFormScreen(
 
                     if (scheduleType == "recurring") {
                         Spacer(modifier = Modifier.height(8.dp))
-                        val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        val dayNames = listOf(
+                            stringResource(R.string.day_mon),
+                            stringResource(R.string.day_tue),
+                            stringResource(R.string.day_wed),
+                            stringResource(R.string.day_thu),
+                            stringResource(R.string.day_fri),
+                            stringResource(R.string.day_sat),
+                            stringResource(R.string.day_sun),
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             dayNames.forEachIndexed { index, day ->
                                 FilterChip(

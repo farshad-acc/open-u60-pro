@@ -28,7 +28,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "fa-rIR-w360dp-hdpi")
 class LinkPreviewTest {
-    private val out = File("/opt/cursor/artifacts/previews-v5")
+    private val out = File("/opt/cursor/artifacts/previews-v6")
 
     @Test
     @Config(sdk = [33], qualifiers = "fa-rIR-w360dp-h2200dp-hdpi")

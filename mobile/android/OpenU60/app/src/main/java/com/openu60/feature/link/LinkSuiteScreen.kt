@@ -183,6 +183,19 @@ data class LinkCards(
 )
 
 @Composable
+private fun DnsLine(raw: String) {
+    val match = Regex("""^(\S+)\s+tunnel\s+(\S+)\s+carrier\s+(\S+)$""").find(raw.trim())
+    if (match == null) {
+        LtrLine(raw)
+        return
+    }
+    val (name, tunnelIp, carrierIp) = match.destructured
+    LtrLine(name)
+    LinkText("${stringResource(R.string.dns_via_tunnel)}  ${DisplayFormat.ltr(tunnelIp)}")
+    LinkText("${stringResource(R.string.dns_via_carrier)}  ${DisplayFormat.ltr(carrierIp)}")
+}
+
+@Composable
 fun LinkSuiteBody(
     cards: LinkCards,
     onHealth: () -> Unit,
@@ -200,18 +213,26 @@ fun LinkSuiteBody(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         LinkCard(stringResource(R.string.link_health)) {
-            LtrLine(cards.health)
+            if (cards.health == "204") {
+                LinkText(stringResource(R.string.link_health_ok))
+                LinkText(DisplayFormat.ltr(cards.health), muted = true)
+            } else {
+                LtrLine(cards.health)
+            }
             LinkText(cards.checked, muted = true)
             LinkButton(stringResource(R.string.link_health), onHealth)
         }
         LinkCard(stringResource(R.string.link_dns)) {
             if (cards.dns.isEmpty()) LinkText("—", muted = true)
-            cards.dns.forEach { LtrLine(it) }
+            cards.dns.forEach { DnsLine(it) }
             LinkButton(stringResource(R.string.link_dns), onDns)
         }
         LinkCard(stringResource(R.string.link_race)) {
             if (cards.race.isEmpty()) LinkText("—", muted = true)
-            cards.race.forEach { LinkText(it) }
+            val unit = stringResource(R.string.race_ms)
+            cards.race.forEach { line ->
+                LinkText(line.replace("wireguard", stringResource(R.string.dashboard_wireguard)).replace(" ms", " $unit"))
+            }
             LinkButton(stringResource(R.string.link_race), onRace)
         }
         LinkCard(stringResource(R.string.link_rotate)) {
@@ -234,7 +255,9 @@ fun LinkSuiteBody(
             cards.devices.forEach { rule ->
                 LinkText(rule.name.ifBlank { rule.mac })
                 LtrLine(rule.mac)
-                ChoiceRow(listOf("direct", "tunnel", "blocked"), rule.mode) { onDevice(rule.mac, it) }
+                ChoiceRow(listOf("direct", "tunnel", "blocked"), rule.mode, labels = modeLabels()) {
+                    onDevice(rule.mac, it)
+                }
             }
         }
     }
@@ -362,7 +385,12 @@ fun TunnelWizardBody(
         }
         LinkText(title)
         if (step == 0) {
-            ChoiceRow(listOf("wireguard", "amneziawg", "vless"), protocol, onProtocol)
+            ChoiceRow(
+                listOf("wireguard", "amneziawg", "vless"),
+                protocol,
+                labels = mapOf("wireguard" to stringResource(R.string.dashboard_wireguard)),
+                onSelect = onProtocol,
+            )
         }
         if (step == 1) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

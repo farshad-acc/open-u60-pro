@@ -24,9 +24,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
+import com.openu60.R
 import com.google.zxing.qrcode.QRCodeWriter
 import com.openu60.core.format.DisplayFormat
 
@@ -108,7 +110,15 @@ fun GuestShareCard(ssid: String, password: String, onShare: (String) -> Unit = {
         WifiQr(wifiPayload(ssid, password))
         LtrLine(ssid)
         LinkText(remaining, muted = true)
-        ChoiceRow(listOf("1h", "1d", "1w"), choice) { choice = it }
+        ChoiceRow(
+            listOf("1h", "1d", "1w"),
+            choice,
+            labels = mapOf(
+                "1h" to stringResource(R.string.guest_chip_h),
+                "1d" to stringResource(R.string.guest_chip_d),
+                "1w" to stringResource(R.string.guest_chip_w),
+            ),
+        ) { choice = it }
         LinkButton(androidx.compose.ui.res.stringResource(com.openu60.R.string.guest_share_send), {
             onShare(wifiPayload(ssid, password))
         })
@@ -140,7 +150,9 @@ fun DeviceRulesBody(rules: List<DeviceRule>, onSelect: (String, String) -> Unit 
         rules.forEach { rule ->
             LinkCard(rule.name.ifBlank { rule.mac }) {
                 LtrLine(rule.mac)
-                ChoiceRow(listOf("direct", "tunnel", "blocked"), rule.mode) { onSelect(rule.mac, it) }
+                ChoiceRow(listOf("direct", "tunnel", "blocked"), rule.mode, labels = modeLabels()) {
+                    onSelect(rule.mac, it)
+                }
             }
         }
     }
@@ -149,8 +161,8 @@ fun DeviceRulesBody(rules: List<DeviceRule>, onSelect: (String, String) -> Unit 
 @Composable
 fun StaBody(supported: Boolean, ssid: String) {
     Column(Modifier.fillMaxWidth().background(LinkBg).padding(16.dp)) {
-        LinkCard("STA") {
-            if (!supported) LinkText("Not supported on this firmware") else LtrLine(ssid)
+        LinkCard(stringResource(R.string.sta_title)) {
+            if (!supported) LinkText(staNote("Not supported on this firmware")) else LtrLine(ssid)
         }
     }
 }
@@ -158,7 +170,12 @@ fun StaBody(supported: Boolean, ssid: String) {
 @Composable
 fun SchedulerBody(rows: List<Pair<String, String>>) {
     Column(Modifier.fillMaxWidth().background(LinkBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        rows.forEach { (title, whenText) -> LinkCard(title) { LtrLine(whenText) } }
+        rows.forEach { (title, whenText) ->
+            val shown = localizeSchedule(whenText)
+            LinkCard(localizeSchedule(title)) {
+                if (shown.any { it.isDigit() }) LtrLine(shown) else LinkText(shown)
+            }
+        }
     }
 }
 
@@ -168,12 +185,59 @@ fun LtrLine(text: String) {
 }
 
 @Composable
-fun ChoiceRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+fun modeLabels(): Map<String, String> = mapOf(
+    "blocked" to stringResource(R.string.mode_blocked),
+    "tunnel" to stringResource(R.string.mode_tunnel),
+    "direct" to stringResource(R.string.mode_direct),
+)
+
+@Composable
+fun staNote(note: String): String {
+    return if (note.contains("Not supported", ignoreCase = true)) {
+        stringResource(R.string.sta_unsupported)
+    } else {
+        note
+    }
+}
+
+@Composable
+fun localizeSchedule(text: String): String {
+    val words = listOf(
+        "Wi-Fi" to stringResource(R.string.sched_wifi),
+        "Tunnel" to stringResource(R.string.sched_tunnel),
+        "Reboot" to stringResource(R.string.sched_reboot),
+        "Sunday" to stringResource(R.string.day_sunday),
+        "Monday" to stringResource(R.string.day_monday),
+        "Tuesday" to stringResource(R.string.day_tuesday),
+        "Wednesday" to stringResource(R.string.day_wednesday),
+        "Thursday" to stringResource(R.string.day_thursday),
+        "Friday" to stringResource(R.string.day_friday),
+        "Saturday" to stringResource(R.string.day_saturday),
+        "Sun" to stringResource(R.string.day_sun),
+        "Mon" to stringResource(R.string.day_mon),
+        "Tue" to stringResource(R.string.day_tue),
+        "Wed" to stringResource(R.string.day_wed),
+        "Thu" to stringResource(R.string.day_thu),
+        "Fri" to stringResource(R.string.day_fri),
+        "Sat" to stringResource(R.string.day_sat),
+    )
+    var out = text
+    words.forEach { (english, persian) -> out = out.replace(english, persian) }
+    return out
+}
+
+@Composable
+fun ChoiceRow(
+    options: List<String>,
+    selected: String,
+    labels: Map<String, String> = emptyMap(),
+    onSelect: (String) -> Unit,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         options.forEach { option ->
             val on = option == selected
             Text(
-                option,
+                labels[option] ?: option,
                 color = if (on) LinkInk else LinkText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
