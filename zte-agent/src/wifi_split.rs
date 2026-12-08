@@ -3,8 +3,10 @@
 //! Guest radios (`wlan1`/`wlan3`) stay unmarked and use the main table, so
 //! they go out the carrier. A separate 192.168.1.0/24 is not used: that block
 //! sits inside this profile's AllowedIPs. Backhaul uses the guest ifnames, so
-//! it is left disabled while the guest SSID is on. Any failure restores the
-//! previous SSIDs and deletes the marks.
+//! it is left disabled while the guest SSID is on. Guest radios share `br-lan`
+//! with the VPN radios, so they are removed from the mark list instead of
+//! failing the split. If the tunnel is not up yet, the saved split stays and
+//! the marks are installed when the tunnel comes up.
 
 use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +20,8 @@ use crate::wifi;
 
 const SPLIT_PATH: &str = "/data/local/tmp/wifi_split.json";
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Saved split is on, but the marks wait until the tunnel is up.
+static PENDING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Serialize, Deserialize)]
 struct SplitConfig {
@@ -61,6 +65,37 @@ mod tests {
         assert_eq!(band_disabled("both"), ("0", "0"));
         assert_eq!(normalize_band("nope"), "both");
     }
+
+    #[test]
+    fn guest_radios_on_br_lan_stay_off_the_vpn_mark() {
+        let ports = ["wlan0", "wlan1", "wlan2", "wlan3", "rndis0"]
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+        let guests = vec!["wlan1".to_string(), "wlan3".to_string()];
+        let main = vec!["wlan0".to_string(), "wlan2".to_string()];
+        let chosen = choose_vpn_ifnames(&main, &ports, &guests, &[]).unwrap();
+        assert_eq!(
+            chosen,
+            vec![
+                "wlan0".to_string(),
+                "wlan2".to_string(),
+                "rndis0".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn a_guest_bridge_is_left_unmarked() {
+        let chosen = choose_vpn_ifnames(
+            &["wlan0".into()],
+            &["wlan0".into(), "wlan2".into(), "rndis0".into()],
+            &["wlan1".into()],
+            &["wlan-guest".into(), "rndis0".into()],
+        )
+        .unwrap();
+        assert_eq!(chosen, vec!["wlan0".to_string(), "wlan2".to_string()]);
+    }
 }
 
 pub fn band_disabled(band: &str) -> (&'static str, &'static str) {
@@ -92,12 +127,15 @@ pub fn tunnel_table() -> Option<&'static str> {
 /// Re-install marks and the guest DNS redirect after a WAN change. Does not
 /// touch SSIDs and does not call back into WireGuard.
 pub fn refresh() {
-    if !ACTIVE.load(Ordering::SeqCst) {
+    if !ACTIVE.load(Ordering::SeqCst) && !PENDING.load(Ordering::SeqCst) {
         return;
     }
     if let Err(error) = install_rules() {
         eprintln!("[wifi-split] refresh after WAN failed: {error}");
+        return;
     }
+    ACTIVE.store(true, Ordering::SeqCst);
+    PENDING.store(false, Ordering::SeqCst);
 }
 
 pub fn status(_state: &AppState) -> (u16, Value) {
@@ -105,13 +143,19 @@ pub fn status(_state: &AppState) -> (u16, Value) {
     (
         200,
         json!({"ok": true, "data": {
-            "enabled": config.enabled && ACTIVE.load(Ordering::SeqCst),
+            "enabled": config.enabled && (ACTIVE.load(Ordering::SeqCst) || PENDING.load(Ordering::SeqCst)),
             "configured": config.enabled,
             "vpn_ssid": config.vpn_ssid,
             "vpn_band": normalize_band(&config.vpn_band),
             "direct_ssid": config.direct_ssid,
             "direct_band": normalize_band(&config.direct_band),
-            "mode": if ACTIVE.load(Ordering::SeqCst) { "fwmark" } else { "off" },
+            "mode": if ACTIVE.load(Ordering::SeqCst) {
+                "fwmark"
+            } else if PENDING.load(Ordering::SeqCst) {
+                "waiting"
+            } else {
+                "off"
+            },
             "vpn_subnet": "192.168.0.0/24",
             "note": "Main SSID uses the VPN. Guest SSID stays on the carrier. Passwords are not returned.",
         }}),
@@ -175,6 +219,7 @@ pub fn update(state: &AppState, body: &[u8]) -> (u16, Value) {
 fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
     clear_rules();
     ACTIVE.store(false, Ordering::SeqCst);
+    PENDING.store(false, Ordering::SeqCst);
     if !config.enabled {
         clear_rules();
         let _ = ubus::uci_set_no_commit("wireless.main_2g.disabled", "0");
@@ -226,10 +271,15 @@ fn apply(state: &AppState, config: &SplitConfig) -> Result<(), String> {
     }
     install_rules()?;
     ACTIVE.store(true, Ordering::SeqCst);
-    state
-        .wireguard
-        .reapply()
-        .map_err(|error| format!("VPN routes were not moved: {error}"))?;
+    if let Err(error) = state.wireguard.reapply() {
+        // The saved split stays. Marks wait until the tunnel is up; refresh()
+        // installs them. Leaving them in place now would send LAN traffic
+        // into an empty table 100.
+        clear_rules();
+        ACTIVE.store(false, Ordering::SeqCst);
+        PENDING.store(true, Ordering::SeqCst);
+        eprintln!("[wifi-split] tunnel is not up yet; split stays configured: {error}");
+    }
     Ok(())
 }
 
@@ -237,10 +287,12 @@ pub fn boot(state: &AppState) {
     let config = load();
     if !config.enabled {
         ACTIVE.store(false, Ordering::SeqCst);
+        PENDING.store(false, Ordering::SeqCst);
         return;
     }
     if let Err(error) = apply(state, &config) {
         ACTIVE.store(false, Ordering::SeqCst);
+        PENDING.store(false, Ordering::SeqCst);
         clear_rules();
         eprintln!("[wifi-split] left a single network after boot: {error}");
     }
@@ -260,25 +312,67 @@ fn guest_ifnames() -> Vec<String> {
     ])
 }
 
-fn vpn_ifnames(guests: &[String]) -> Result<Vec<String>, String> {
-    let mut names = vec![uci_iface("main_2g", "wlan0"), uci_iface("main_5g", "wlan2")];
-    if let Ok(entries) = std::fs::read_dir("/sys/class/net/br-lan/brif") {
-        for entry in entries.flatten() {
-            if let Some(name) = entry.file_name().to_str() {
-                names.push(name.to_string());
-            }
+fn bridge_ports(bridge: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let Ok(entries) = std::fs::read_dir(format!("/sys/class/net/{bridge}/brif")) else {
+        return names;
+    };
+    for entry in entries.flatten() {
+        if let Some(name) = entry.file_name().to_str() {
+            names.push(name.to_string());
         }
-    } else {
+    }
+    names
+}
+
+fn guest_bridge_ports() -> Vec<String> {
+    let mut names = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/sys/class/net") else {
+        return names;
+    };
+    for entry in entries.flatten() {
+        let file_name = entry.file_name();
+        let Some(name) = file_name.to_str() else {
+            continue;
+        };
+        // br-lan carries both SSIDs. Only a bridge that is just for guests
+        // is excluded as a whole.
+        if name == "br-lan" || !name.contains("guest") {
+            continue;
+        }
+        names.extend(bridge_ports(name));
+    }
+    names
+}
+
+fn vpn_ifnames(guests: &[String]) -> Result<Vec<String>, String> {
+    let main = vec![uci_iface("main_2g", "wlan0"), uci_iface("main_5g", "wlan2")];
+    let mut lan = bridge_ports("br-lan");
+    if lan.is_empty() {
         for extra in ["rndis0", "usb0", "ecm0"] {
             if std::path::Path::new(&format!("/sys/class/net/{extra}")).exists() {
-                names.push(extra.to_string());
+                lan.push(extra.to_string());
             }
         }
     }
-    let names = unique(names);
-    if names.iter().any(|name| guests.contains(name)) {
-        return Err("a VPN interface is also a guest interface".into());
-    }
+    choose_vpn_ifnames(&main, &lan, guests, &guest_bridge_ports())
+}
+
+/// Main radios and other LAN ports, minus guest radios and guest-bridge ports.
+fn choose_vpn_ifnames(
+    main: &[String],
+    lan_ports: &[String],
+    guests: &[String],
+    guest_bridge: &[String],
+) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    names.extend(main.iter().cloned());
+    names.extend(lan_ports.iter().cloned());
+    let names: Vec<String> = unique(names)
+        .into_iter()
+        .filter(|name| !guests.iter().any(|guest| guest == name))
+        .filter(|name| !guest_bridge.iter().any(|guest| guest == name))
+        .collect();
     if names.is_empty() {
         return Err("no main Wi-Fi interface to mark".into());
     }
