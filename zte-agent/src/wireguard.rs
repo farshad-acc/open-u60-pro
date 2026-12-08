@@ -326,6 +326,32 @@ impl WireGuardManager {
 
     /// Rebuild the tunnel after split-Wi-Fi routing changes. A disabled
     /// tunnel is left down.
+    /// Point the first peer at `endpoint` (`host:port`) and bring the tunnel
+    /// back up. The private key stays in the config file and is not logged.
+    pub fn rotate_endpoint(&self, endpoint: &str) -> Result<(), String> {
+        if !endpoint.contains(':') || endpoint.len() > 200 {
+            return Err("endpoint must be host:port".into());
+        }
+        let config = {
+            let mut guard = self
+                .state
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            if guard.config.peers.is_empty() {
+                return Err("no WireGuard peer to rotate".into());
+            }
+            guard.config.peers[0].endpoint = endpoint.to_string();
+            let config = guard.config.clone();
+            config
+                .save(Path::new(CONFIG_PATH), Path::new(CONFIG_TEMP_PATH))?;
+            config
+        };
+        if config.enabled {
+            self.apply_with_cache(&config)?;
+        }
+        Ok(())
+    }
+
     pub fn reapply(&self) -> Result<(), String> {
         let config = self
             .state

@@ -99,6 +99,7 @@ dependencies {
     // On-device QR scanning and Photo Picker imports
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // Charts (Vico)
     implementation("com.patrykandpatrick.vico:compose-m3:2.0.1")

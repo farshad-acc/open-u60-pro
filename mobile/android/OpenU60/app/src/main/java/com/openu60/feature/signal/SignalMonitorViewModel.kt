@@ -25,6 +25,8 @@ data class SignalMonitorState(
     /** Null hides the QoS readout: no data session, or an agent without the `bearer` field. */
     val bearer: BearerInfo? = null,
     val history: List<SignalSnapshot> = emptyList(),
+    val rsrpLog: List<Float> = emptyList(),
+    val sinrLog: List<Float> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
 ) {
@@ -63,6 +65,13 @@ class SignalMonitorViewModel @Inject constructor(
         viewModelScope.launch { fetchSignal(showIndicator = true) }
     }
 
+    fun shareCsv(onText: (String) -> Unit) {
+        viewModelScope.launch {
+            val csv = runCatching { agentClient.getJSON("/api/link/signal/csv") }.getOrNull()?.get("csv") as? String
+            if (!csv.isNullOrBlank()) onText(csv)
+        }
+    }
+
     private fun startPolling() {
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
@@ -91,6 +100,7 @@ class SignalMonitorViewModel @Inject constructor(
                 lteRSRP = result.lte.rsrp,
             )
             val newHistory = (_state.value.history + snapshot).takeLast(maxHistory)
+            val (rsrpLog, sinrLog) = loadRing()
 
             _state.value = _state.value.copy(
                 nr = result.nr,
@@ -99,6 +109,8 @@ class SignalMonitorViewModel @Inject constructor(
                 operatorInfo = result.operatorInfo,
                 bearer = SignalParser.parseBearer(data),
                 history = newHistory,
+                rsrpLog = rsrpLog.ifEmpty { newHistory.mapNotNull { it.nrRSRP?.toFloat() ?: it.lteRSRP?.toFloat() } },
+                sinrLog = sinrLog,
                 isLoading = false,
             )
             hasLoaded = true
@@ -113,6 +125,19 @@ class SignalMonitorViewModel @Inject constructor(
             hasLoaded = true
             _state.value = _state.value.copy(isLoading = false, error = e.message)
         }
+    }
+
+    private suspend fun loadRing(): Pair<List<Float>, List<Float>> {
+        val data = runCatching { agentClient.getJSON("/api/link/signal") }.getOrNull() ?: return emptyList<Float>() to emptyList()
+        val samples = data["samples"] as? List<*> ?: return emptyList<Float>() to emptyList()
+        val rsrp = mutableListOf<Float>()
+        val sinr = mutableListOf<Float>()
+        for (item in samples) {
+            val map = item as? Map<*, *> ?: continue
+            (map["rsrp"] as? Number)?.toFloat()?.let { rsrp += it }
+            (map["sinr"] as? Number)?.toFloat()?.let { sinr += it }
+        }
+        return rsrp to sinr
     }
 
     override fun onCleared() {

@@ -19,6 +19,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.openu60.core.components.AnimatedNumber
 import com.openu60.core.format.DisplayFormat
 import com.openu60.core.network.AuthState
+import com.openu60.feature.link.LinkText
+import com.openu60.feature.link.SignalChartBody
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,16 +66,17 @@ fun SignalMonitorScreen(
                 } else {
                     stringResource(R.string.signal_hint_weak)
                 }
-                Text(hint)
+                LinkText(hint)
                 val context = androidx.compose.ui.platform.LocalContext.current
-                Button(onClick = {
-                    val csv = "unix,rsrp,sinr,band\n${System.currentTimeMillis()},${state.nr.rsrp ?: ""},${state.nr.sinr ?: ""},${state.nr.band}\n"
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/csv"
-                        putExtra(android.content.Intent.EXTRA_TEXT, csv)
+                SignalChartBody(state.rsrpLog, state.sinrLog) {
+                    viewModel.shareCsv { csv ->
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/csv"
+                            putExtra(android.content.Intent.EXTRA_TEXT, csv)
+                        }
+                        context.startActivity(android.content.Intent.createChooser(send, null))
                     }
-                    context.startActivity(android.content.Intent.createChooser(send, "CSV"))
-                }) { Text(stringResource(R.string.signal_export)) }
+                }
                 if (state.error != null) {
                     Card(
                         colors = CardDefaults.cardColors(

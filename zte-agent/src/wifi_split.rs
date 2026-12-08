@@ -330,6 +330,8 @@ fn install_rules() -> Result<(), String> {
     install_tunnel_policy_rules();
     install_guest_dns(&guests);
     crate::wireguard::hold_lan_ipv6("split");
+    crate::link_suite::sync_v6_guard();
+    crate::link_suite::restore_iran_route();
     Ok(())
 }
 

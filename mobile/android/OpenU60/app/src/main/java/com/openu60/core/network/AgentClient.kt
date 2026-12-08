@@ -77,6 +77,29 @@ class AgentClient @JvmOverloads constructor(
 
     // MARK: - Raw JSON methods
 
+    /**
+     * Read `/api/events` until the call is cancelled or the stream drops.
+     * Callers fall back to polling when this throws.
+     */
+    suspend fun readEventStream(onLine: suspend (String) -> Unit) {
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(baseURL.trimEnd('/') + "/api/events")
+                .header("Accept", "text/event-stream")
+                .apply { token?.let { header("Authorization", "Bearer $it") } }
+                .build()
+            val streaming = apiHttp().newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).callTimeout(0, TimeUnit.MILLISECONDS).build()
+            streaming.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("events ${response.code}")
+                val source = response.body?.source() ?: return@use
+                while (true) {
+                    val line = source.readUtf8Line() ?: break
+                    if (line.startsWith("data:")) onLine(line.removePrefix("data:").trim())
+                }
+            }
+        }
+    }
+
     suspend fun getJSON(path: String): Map<String, Any?> {
         val data = request("GET", path, null)
         return unwrapResponse(data)

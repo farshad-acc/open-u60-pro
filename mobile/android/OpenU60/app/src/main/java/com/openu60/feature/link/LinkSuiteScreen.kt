@@ -1,7 +1,11 @@
 package com.openu60.feature.link
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,8 +18,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -44,13 +51,24 @@ import javax.inject.Inject
 
 @HiltViewModel
 class LinkSuiteViewModel @Inject constructor(private val client: AgentClient) : ViewModel() {
-    private val _status = MutableStateFlow("…")
-    val status = _status.asStateFlow()
+    private val _cards = MutableStateFlow(LinkCards())
+    val cards = _cards.asStateFlow()
 
     fun refresh() {
         viewModelScope.launch {
-            _status.value = runCatching { client.getJSON("/api/link/status").toString() }
-                .getOrElse { it.message ?: "error" }
+            runCatching { client.getJSON("/api/link/status") }.onSuccess { data ->
+                val endpoints = (data["endpoints"] as? List<*>)?.map { it.toString() }.orEmpty()
+                _cards.value = LinkCards(
+                    health = if (data["health_ok"] == true) "204" else (data["health_code"]?.toString() ?: "—"),
+                    checked = data["health_at"]?.toString() ?: "—",
+                    dns = rowLines(data["dns_rows"]),
+                    race = raceLines(data["race_results"]),
+                    endpoints = endpoints,
+                    active = (data["endpoint_index"] as? Number)?.toInt() ?: 0,
+                    iran = data["iran_updated"]?.toString() ?: "—",
+                    devices = deviceRules(data["devices"]),
+                )
+            }
         }
     }
 
@@ -61,7 +79,12 @@ class LinkSuiteViewModel @Inject constructor(private val client: AgentClient) : 
     fun iran() = post("/api/link/iran")
     fun saveHome(kind: String) {
         viewModelScope.launch {
-            runCatching { client.putJSON("/api/link/home", mapOf("kind" to kind, "port" to 51820)) }
+            runCatching {
+                client.putJSON(
+                    "/api/link/home",
+                    mapOf("kind" to kind, "port" to 51820, "endpoint" to "109.125.160.214"),
+                )
+            }
             refresh()
         }
     }
@@ -75,9 +98,36 @@ class LinkSuiteViewModel @Inject constructor(private val client: AgentClient) : 
         }
     }
 
+    private fun rowLines(value: Any?): List<String> {
+        val rows = value as? List<*> ?: return emptyList()
+        return rows.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            "${map["name"]}  tunnel ${map["tunnel"]}  carrier ${map["carrier"]}"
+        }
+    }
+
+    private fun raceLines(value: Any?): List<String> {
+        val rows = value as? List<*> ?: return emptyList()
+        return rows.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            val ms = map["ms"]?.toString() ?: "—"
+            "${map["kind"]}  $ms ms"
+        }
+    }
+
+    private fun deviceRules(value: Any?): List<DeviceRule> {
+        val rows = value as? List<*> ?: return emptyList()
+        return rows.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            val mac = map["mac"]?.toString() ?: return@mapNotNull null
+            DeviceRule(map["name"]?.toString().orEmpty(), mac, map["mode"]?.toString() ?: "direct")
+        }
+    }
+
     private fun post(path: String, body: Map<String, Any?> = emptyMap()) {
         viewModelScope.launch {
-            _status.value = runCatching { client.postJSON(path, body).toString() }.getOrElse { it.message ?: "error" }
+            runCatching { client.postJSON(path, body) }
+            refresh()
         }
     }
 }
@@ -85,35 +135,56 @@ class LinkSuiteViewModel @Inject constructor(private val client: AgentClient) : 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LinkSuiteScreen(onBack: () -> Unit, onWizard: () -> Unit, viewModel: LinkSuiteViewModel = hiltViewModel()) {
-    val status by viewModel.status.collectAsState()
+    val cards by viewModel.cards.collectAsState()
     androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refresh() }
     Scaffold(
         topBar = {
             androidx.compose.material3.TopAppBar(
-                title = { Text(stringResource(R.string.link_title)) },
+                title = { Text(stringResource(R.string.link_title), color = LinkText) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = LinkText) }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LinkBg),
             )
         },
+        containerColor = LinkBg,
     ) { padding ->
-        LinkSuiteBody(
-            status = status,
-            onHealth = viewModel::checkHealth,
-            onDns = viewModel::dnsTest,
-            onRace = viewModel::race,
-            onRotate = viewModel::rotate,
-            onIran = viewModel::iran,
-            onHome = { viewModel.saveHome("wireguard") },
-            onWizard = onWizard,
-            modifier = Modifier.padding(padding),
-        )
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .background(LinkBg)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            LinkSuiteBody(
+                cards = cards,
+                onHealth = viewModel::checkHealth,
+                onDns = viewModel::dnsTest,
+                onRace = viewModel::race,
+                onRotate = viewModel::rotate,
+                onIran = viewModel::iran,
+                onHome = { viewModel.saveHome("wireguard") },
+                onWizard = onWizard,
+                onDevice = viewModel::saveDevice,
+            )
+        }
     }
 }
 
+data class LinkCards(
+    val health: String = "—",
+    val checked: String = "—",
+    val dns: List<String> = emptyList(),
+    val race: List<String> = emptyList(),
+    val endpoints: List<String> = emptyList(),
+    val active: Int = 0,
+    val iran: String = "—",
+    val devices: List<DeviceRule> = emptyList(),
+)
+
 @Composable
 fun LinkSuiteBody(
-    status: String,
+    cards: LinkCards,
     onHealth: () -> Unit,
     onDns: () -> Unit,
     onRace: () -> Unit,
@@ -121,45 +192,126 @@ fun LinkSuiteBody(
     onIran: () -> Unit,
     onHome: () -> Unit,
     onWizard: () -> Unit,
+    onDevice: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(DisplayFormat.ltr(status.take(280)), fontWeight = FontWeight.Medium)
-        Button(onClick = onHealth, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_health)) }
-        Button(onClick = onDns, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_dns)) }
-        Button(onClick = onRace, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_race)) }
-        Button(onClick = onRotate, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_rotate)) }
-        Button(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_home)) }
-        Button(onClick = onIran, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_iran)) }
-        Button(onClick = onWizard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_wizard)) }
-        Text(stringResource(R.string.link_devices))
-        Text(stringResource(R.string.link_sta))
+        LinkCard(stringResource(R.string.link_health)) {
+            LtrLine(cards.health)
+            LinkText(cards.checked, muted = true)
+            LinkButton(stringResource(R.string.link_health), onHealth)
+        }
+        LinkCard(stringResource(R.string.link_dns)) {
+            if (cards.dns.isEmpty()) LinkText("—", muted = true)
+            cards.dns.forEach { LtrLine(it) }
+            LinkButton(stringResource(R.string.link_dns), onDns)
+        }
+        LinkCard(stringResource(R.string.link_race)) {
+            if (cards.race.isEmpty()) LinkText("—", muted = true)
+            cards.race.forEach { LinkText(it) }
+            LinkButton(stringResource(R.string.link_race), onRace)
+        }
+        LinkCard(stringResource(R.string.link_rotate)) {
+            cards.endpoints.forEachIndexed { index, endpoint ->
+                LtrLine(if (index == cards.active) "● $endpoint" else endpoint)
+            }
+            LinkButton(stringResource(R.string.link_rotate), onRotate)
+        }
+        LinkCard(stringResource(R.string.link_home)) {
+            LtrLine("109.125.160.214")
+            LinkButton(stringResource(R.string.link_home), onHome)
+            LinkButton(stringResource(R.string.link_wizard), onWizard)
+        }
+        LinkCard(stringResource(R.string.link_iran)) {
+            LtrLine(cards.iran)
+            LinkButton(stringResource(R.string.link_iran), onIran)
+        }
+        LinkCard(stringResource(R.string.link_devices)) {
+            if (cards.devices.isEmpty()) LinkText("—", muted = true)
+            cards.devices.forEach { rule ->
+                LinkText(rule.name.ifBlank { rule.mac })
+                LtrLine(rule.mac)
+                ChoiceRow(listOf("direct", "tunnel", "blocked"), rule.mode) { onDevice(rule.mac, it) }
+            }
+        }
+    }
+}
+
+@HiltViewModel
+class TunnelWizardViewModel @Inject constructor(private val client: AgentClient) : ViewModel() {
+    fun saveAndTest(kind: String, endpoint: String, privateKey: String, peerKey: String, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val saved = runCatching {
+                client.putJSON(
+                    "/api/link/home",
+                    mapOf(
+                        "kind" to kind,
+                        "endpoint" to endpoint,
+                        "port" to 51820,
+                        "private_key" to privateKey,
+                        "public_key" to peerKey,
+                    ),
+                )
+            }
+            if (saved.isFailure) {
+                onResult("—")
+                return@launch
+            }
+            val check = runCatching { client.postJSON("/api/link/health/check", emptyMap()) }.getOrNull()
+            val code = check?.get("health_code")?.toString() ?: "—"
+            val note = check?.get("health_note")?.toString().orEmpty()
+            onResult(listOf(code, note).filter { it.isNotBlank() }.joinToString(" · "))
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TunnelWizardScreen(onBack: () -> Unit, onDone: () -> Unit) {
+fun TunnelWizardScreen(
+    onBack: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onDone: () -> Unit,
+    viewModel: TunnelWizardViewModel = hiltViewModel(),
+) {
     var step by remember { mutableIntStateOf(0) }
+    var protocol by remember { mutableStateOf("wireguard") }
     var endpoint by remember { mutableStateOf("109.125.160.214") }
+    var privateKey by remember { mutableStateOf("") }
+    var peerKey by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("—") }
     Scaffold(
+        containerColor = LinkBg,
         topBar = {
             androidx.compose.material3.TopAppBar(
-                title = { Text(stringResource(R.string.link_wizard)) },
+                title = { Text(stringResource(R.string.link_wizard), color = LinkText) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = LinkText) }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LinkBg),
             )
         },
     ) { padding ->
         TunnelWizardBody(
             step = step,
+            protocol = protocol,
             endpoint = endpoint,
+            privateKey = privateKey,
+            peerKey = peerKey,
+            result = result,
+            onProtocol = { protocol = it },
             onEndpoint = { endpoint = it },
-            onNext = { if (step < 2) step++ else onDone() },
+            onPrivateKey = { privateKey = it },
+            onPeerKey = { peerKey = it },
+            onBack = { if (step > 0) step-- },
+            onNext = {
+                if (step < 2) {
+                    step++
+                } else {
+                    viewModel.saveAndTest(protocol, endpoint, privateKey, peerKey) { result = it }
+                }
+            },
             modifier = Modifier.padding(padding),
         )
     }
@@ -168,8 +320,16 @@ fun TunnelWizardScreen(onBack: () -> Unit, onDone: () -> Unit) {
 @Composable
 fun TunnelWizardBody(
     step: Int,
+    protocol: String,
     endpoint: String,
+    privateKey: String,
+    peerKey: String,
+    result: String,
+    onProtocol: (String) -> Unit,
     onEndpoint: (String) -> Unit,
+    onPrivateKey: (String) -> Unit,
+    onPeerKey: (String) -> Unit,
+    onBack: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -178,12 +338,31 @@ fun TunnelWizardBody(
         1 -> stringResource(R.string.wizard_step_endpoint)
         else -> stringResource(R.string.wizard_step_save)
     }
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, fontWeight = FontWeight.Bold)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = LinkText,
+        unfocusedTextColor = LinkText,
+        focusedBorderColor = LinkCyan,
+        unfocusedBorderColor = LinkMuted,
+        cursorColor = LinkCyan,
+        focusedLabelColor = LinkMuted,
+        unfocusedLabelColor = LinkMuted,
+    )
+    Column(modifier.fillMaxSize().background(LinkBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0, 1, 2).forEach { index ->
+                Text(
+                    "${index + 1}",
+                    color = if (index == step) Color(0xFF04221C) else LinkText,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(if (index == step) LinkCyan else LinkCard, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+        }
+        LinkText(title)
         if (step == 0) {
-            Text("WireGuard")
-            Text("AmneziaWG")
-            Text("VLESS")
+            ChoiceRow(listOf("wireguard", "amneziawg", "vless"), protocol, onProtocol)
         }
         if (step == 1) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -192,13 +371,44 @@ fun TunnelWizardBody(
                     onValueChange = onEndpoint,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    label = { Text(stringResource(R.string.wizard_step_endpoint), color = LinkMuted) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = LinkText),
+                    colors = fieldColors,
+                )
+                OutlinedTextField(
+                    value = privateKey,
+                    onValueChange = onPrivateKey,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text(stringResource(R.string.wizard_private), color = LinkMuted) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = LinkText),
+                    colors = fieldColors,
+                )
+                OutlinedTextField(
+                    value = peerKey,
+                    onValueChange = onPeerKey,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text(stringResource(R.string.wizard_peer), color = LinkMuted) },
+                    textStyle = androidx.compose.ui.text.TextStyle(color = LinkText),
+                    colors = fieldColors,
                 )
             }
         }
         if (step == 2) {
-            Text(DisplayFormat.ltr(endpoint))
-            Text(stringResource(R.string.link_home))
+            LtrLine(endpoint)
+            LinkText(protocol)
+            LinkText(result)
         }
-        Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.t_ok_9ce3bd42)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (step > 0) LinkButton(stringResource(R.string.t_back_b52b36b7), onBack, Modifier.weight(1f))
+            LinkButton(
+                if (step < 2) stringResource(R.string.link_next) else stringResource(R.string.link_save),
+                onNext,
+                Modifier.weight(1f),
+            )
+        }
     }
 }

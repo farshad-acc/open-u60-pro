@@ -177,6 +177,7 @@ fn main() {
     state.wireguard.start(wireguard_wan_rx);
     crate::wifi_split::boot(&state);
     crate::wireguard::restart_dns_if_snippet_present();
+    crate::link_suite::boot(Arc::clone(&state));
     state.xray.start(xray_wan_rx);
     state.ota.start();
     state.oos_policy.start(

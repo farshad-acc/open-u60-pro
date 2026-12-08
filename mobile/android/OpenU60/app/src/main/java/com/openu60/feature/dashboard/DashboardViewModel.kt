@@ -107,10 +107,24 @@ class DashboardViewModel @Inject constructor(
         loadVpnChoices()
     }
 
+    private var eventsLive = false
+
     private fun startPolling() {
         loadVpnChoices()
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
+            launch {
+                while (isActive) {
+                    try {
+                        eventsLive = true
+                        client.readEventStream { fetchAll() }
+                    } catch (_: Exception) {
+                        eventsLive = false
+                    }
+                    eventsLive = false
+                    delay(5_000)
+                }
+            }
             if (!hasLoaded) {
                 isRefreshing.value = true
                 try {
@@ -121,7 +135,7 @@ class DashboardViewModel @Inject constructor(
                 }
             }
             while (isActive) {
-                fetchAll()
+                if (!eventsLive) fetchAll()
                 delay(authManager.pollInterval * 1000L)
             }
         }

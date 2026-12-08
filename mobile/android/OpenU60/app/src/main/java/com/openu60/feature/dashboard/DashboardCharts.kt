@@ -71,7 +71,7 @@ internal fun ArcGauge(
 }
 
 @Composable
-internal fun SpeedSparkline(samples: List<Float>, modifier: Modifier = Modifier) {
+fun SpeedSparkline(samples: List<Float>, modifier: Modifier = Modifier) {
     val points = if (samples.size >= 2) samples else listOf(0f, samples.firstOrNull() ?: 0f)
     Canvas(modifier.fillMaxWidth().height(44.dp)) {
         val min = points.min()
