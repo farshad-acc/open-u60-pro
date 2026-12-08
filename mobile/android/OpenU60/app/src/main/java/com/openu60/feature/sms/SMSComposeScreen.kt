@@ -1,5 +1,7 @@
 package com.openu60.feature.sms
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -26,7 +28,7 @@ fun SMSComposeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New Message") },
+                title = { Text(stringResource(R.string.t_new_message_1c3b20d3)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -79,7 +81,7 @@ fun SMSComposeScreen(
             OutlinedTextField(
                 value = number,
                 onValueChange = { number = it },
-                label = { Text("Phone number") },
+                label = { Text(stringResource(R.string.t_phone_number_8961d3bf)) },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 singleLine = true,
@@ -88,7 +90,7 @@ fun SMSComposeScreen(
             OutlinedTextField(
                 value = message,
                 onValueChange = { message = it },
-                label = { Text("Message") },
+                label = { Text(stringResource(R.string.t_message_68f4145f)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

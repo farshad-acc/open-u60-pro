@@ -35,13 +35,7 @@ class SchedulerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val data = agentClient.getJSON("/api/scheduler/jobs")
-                val jobsList = data["jobs"] as? List<*> ?: emptyList<Any>()
-                val jobs = jobsList.mapNotNull { item ->
-                    val map = item as? Map<*, *> ?: return@mapNotNull null
-                    @Suppress("UNCHECKED_CAST")
-                    SchedulerJob.parse(map as Map<String, Any?>)
-                }
+                val jobs = agentClient.getJSONArray("/api/scheduler/jobs").mapNotNull { SchedulerJob.parse(it) }
                 _state.value = _state.value.copy(jobs = jobs, isLoading = false)
             } catch (e: AgentError.Unauthorized) {
                 if (authManager.reauthenticate()) refresh() else setError(e.message)
@@ -55,7 +49,7 @@ class SchedulerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(message = null)
             try {
-                agentClient.putJSON("/api/scheduler/jobs/$id", mapOf("enabled" to enabled))
+                agentClient.putJSON("/api/scheduler/jobs/toggle", mapOf("id" to id, "enabled" to enabled))
                 _state.value = _state.value.copy(
                     jobs = _state.value.jobs.map { if (it.id == id) it.copy(enabled = enabled) else it },
                     message = "Job ${if (enabled) "enabled" else "disabled"}",
@@ -73,7 +67,7 @@ class SchedulerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.deleteJSON("/api/scheduler/jobs/$id")
+                agentClient.deleteJSON("/api/scheduler/jobs", mapOf("id" to id))
                 _state.value = _state.value.copy(message = "Job deleted", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {

@@ -1,5 +1,7 @@
 package com.openu60.feature.router.vpn
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +29,7 @@ fun VPNPassthroughScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("VPN Passthrough") },
+                title = { Text(stringResource(R.string.t_vpn_passthrough_46158b87)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -66,11 +68,18 @@ fun VPNPassthroughScreen(
 
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("VPN Passthrough", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_alg_sip_passthrough_3fcb479a), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
-                        ToggleRow("L2TP", state.config.l2tp) { viewModel.toggle("l2tp_passthrough", it) }
-                        ToggleRow("PPTP", state.config.pptp) { viewModel.toggle("pptp_passthrough", it) }
-                        ToggleRow("IPsec", state.config.ipsec) { viewModel.toggle("ipsec_passthrough", it) }
+                        Text(stringResource(R.string.t_this_is_not_a_vpn_client_4d389880),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (state.config.supported) {
+                            ToggleRow("SIP ALG", state.config.sipAlg) { viewModel.toggle(it) }
+                        } else {
+                            Text(stringResource(R.string.t_not_supported_on_this_fi_88a14386))
+                        }
                     }
                 }
             }

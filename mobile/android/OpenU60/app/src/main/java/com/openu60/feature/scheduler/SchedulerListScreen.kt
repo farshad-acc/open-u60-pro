@@ -1,5 +1,7 @@
 package com.openu60.feature.scheduler
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,7 +33,7 @@ fun SchedulerListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scheduler") },
+                title = { Text(stringResource(R.string.t_scheduler_cdcb4d84)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -78,7 +80,7 @@ fun SchedulerListScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("No scheduled jobs")
+                        Text(stringResource(R.string.t_no_scheduled_jobs_9d7f452d))
                     }
                 } else {
                     LazyColumn(

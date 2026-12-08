@@ -232,7 +232,12 @@ pub fn page(pd: &PageData) -> Markup {
     };
     let c = Config::of(d);
     // A failed read: "Unavailable" with both directions (the app shows off).
-    let upnp = pd.read(3).map(|u| truthy(first(u, &["upnp_switch", "enable_upnp"])));
+    // A firmware without the UPnP method answers supported:false.
+    let upnp_unsupported = pd.read(3).is_some_and(|data| {
+        data.get("supported").and_then(Value::as_bool) == Some(false)
+            || data.get("reason").and_then(Value::as_str) == Some("unsupported")
+    });
+    let upnp = pd.read(3).filter(|_| !upnp_unsupported).map(|u| truthy(first(u, &["upnp_switch", "enable_upnp"])));
     let f = pd.form;
     let dmz_on = f.map_or(c.dmz, |f| f.value("dmz") == Some("1"));
     let dmz_ip = f.and_then(|f| f.value("ip")).map_or_else(|| c.dmz_ip.clone(), str::to_owned);
@@ -257,7 +262,11 @@ pub fn page(pd: &PageData) -> Markup {
         }))
         (kit::section(Some("NAT / UPnP"), None, html! {
             (kit::switch_row(&none, "NAT", Some(c.nat), Act::Link(&on_link(NAT, true)), Act::Link(&on_link(NAT, false))))
-            (kit::switch_row(&none, "UPnP", upnp, Act::Link(&on_link(UPNP, true)), Act::Link(&on_link(UPNP, false))))
+            @if upnp_unsupported {
+                (kit::kv_row(None, "UPnP", "Not supported on this firmware"))
+            } @else {
+                (kit::switch_row(&none, "UPnP", upnp, Act::Link(&on_link(UPNP, true)), Act::Link(&on_link(UPNP, false))))
+            }
         }))
         (form_error(pd))
         form.rf.dmz method="post" action=(DMZ) autocomplete="off" {

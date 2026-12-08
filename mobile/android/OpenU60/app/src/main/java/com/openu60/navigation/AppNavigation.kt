@@ -1,6 +1,12 @@
 package com.openu60.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -10,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,6 +26,9 @@ import com.openu60.feature.bandlock.BandLockScreen
 import com.openu60.feature.clients.ClientsScreen
 import com.openu60.feature.config.ConfigToolScreen
 import com.openu60.feature.dashboard.DashboardScreen
+import com.openu60.feature.dashboard.DualWifiScreen
+import com.openu60.feature.link.LinkSuiteScreen
+import com.openu60.feature.link.TunnelWizardScreen
 import com.openu60.feature.deviceinfo.DeviceInfoScreen
 import com.openu60.feature.login.LoginScreen
 import com.openu60.feature.router.RouterSettingsListScreen
@@ -38,6 +46,8 @@ import com.openu60.feature.router.esim.RouterESimScreen
 import com.openu60.feature.router.qos.QoSScreen
 import com.openu60.feature.router.telemetry.TelemetryBlockerScreen
 import com.openu60.feature.router.vpn.VPNPassthroughScreen
+import com.openu60.feature.router.vpn.WireGuardScreen
+import com.openu60.feature.router.vpn.XrayScreen
 import com.openu60.feature.router.dns.DNSSettingsScreen
 import com.openu60.feature.router.dns.DoHCacheInspectorScreen
 import com.openu60.feature.router.wifi.GuestWiFiSettingsScreen
@@ -62,6 +72,10 @@ import com.openu60.feature.tools.process.ProcessListScreen
 import com.openu60.feature.tools.speedtest.LANSpeedTestScreen
 import com.openu60.feature.tools.speedtest.SpeedTestScreen
 import com.openu60.feature.usb.USBModeScreen
+import com.openu60.feature.vpn.VpnHubScreen
+import com.openu60.feature.data.DataUsageScreen
+import com.openu60.feature.router.ttl.TtlScreen
+import com.openu60.feature.stock.StockToolsScreen
 
 sealed class Screen(val route: String) {
     // Bottom tabs
@@ -102,12 +116,17 @@ sealed class Screen(val route: String) {
     data object STK : Screen("router/stk")
     data object RouterESim : Screen("router/esim")
     data object WiFiSettings : Screen("router/wifi")
+    data object DualWifi : Screen("router/dual_wifi")
+    data object LinkSuite : Screen("router/link")
+    data object TunnelWizard : Screen("router/wizard")
     data object GuestWiFi : Screen("router/guest_wifi")
     data object APN : Screen("router/apn")
     data object LANSettings : Screen("router/lan")
     data object DNSSettings : Screen("router/dns")
     data object Firewall : Screen("router/firewall")
     data object TelemetryBlocker : Screen("router/telemetry_blocker")
+    data object WireGuard : Screen("router/wireguard")
+    data object Xray : Screen("router/xray")
     data object VPNPassthrough : Screen("router/vpn_passthrough")
     data object QoS : Screen("router/qos")
     data object DeviceControl : Screen("router/device_control")
@@ -118,6 +137,12 @@ sealed class Screen(val route: String) {
     data object SignalDetect : Screen("router/signal_detect")
     data object ScheduleReboot : Screen("router/schedule_reboot")
     data object DoHCache : Screen("router/doh_cache")
+    data object VpnHub : Screen("router/vpn_hub")
+    data object DataUsage : Screen("router/data_usage")
+    data object Ttl : Screen("router/ttl")
+    data object StockTools : Screen("stock/{section}") {
+        fun createRoute(section: String) = "stock/$section"
+    }
 
     // SMS Forwarding
     data object SMSForwardConfig : Screen("sms/forward/config")
@@ -147,48 +172,58 @@ val bottomNavItems = listOf(
 fun AppNavigation() {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-
-    val showBottomBar = bottomNavItems.any { item ->
-        currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
-    }
+    val selectedTab = selectedTabRoute(navBackStackEntry?.destination?.route)
 
     Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing.only(
+            WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+        ),
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    bottomNavItems.forEach { item ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
-                        val label = stringResource(item.labelRes)
-                        NavigationBarItem(
-                            icon = { Icon(item.icon, contentDescription = label) },
-                            label = { Text(label) },
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                        )
-                    }
-                }
+            if (selectedTab != null) {
+                OpenBottomBar(
+                    selectedRoute = selectedTab,
+                    onSelect = { route ->
+                        navController.navigate(route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
             }
         },
     ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = Screen.Dashboard.route,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .consumeWindowInsets(WindowInsets.navigationBars),
         ) {
             // Bottom tabs
             composable(Screen.Dashboard.route) {
                 DashboardScreen(
                     onNavigateToSignal = { navController.navigate(Screen.Signal.route) },
                     onNavigateToLogin = { navController.navigate(Screen.Login.route) },
+                    onOpenDualWifi = { navController.navigate(Screen.DualWifi.route) },
+                )
+            }
+            composable(Screen.DualWifi.route) {
+                DualWifiScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.LinkSuite.route) {
+                LinkSuiteScreen(
+                    onBack = { navController.popBackStack() },
+                    onWizard = { navController.navigate(Screen.TunnelWizard.route) },
+                )
+            }
+            composable(Screen.TunnelWizard.route) {
+                TunnelWizardScreen(
+                    onBack = { navController.popBackStack() },
+                    onDone = { navController.popBackStack() },
                 )
             }
             composable(Screen.SMSList.route) {
@@ -212,17 +247,50 @@ fun AppNavigation() {
                     onNavigateToRouterESim = { navController.navigate(Screen.RouterESim.route) },
                     onNavigateToSTK = { navController.navigate(Screen.STK.route) },
                     onNavigateToWiFi = { navController.navigate(Screen.WiFiSettings.route) },
+                    onNavigateToDualWifi = { navController.navigate(Screen.DualWifi.route) },
+                    onNavigateToLink = { navController.navigate(Screen.LinkSuite.route) },
                     onNavigateToGuestWiFi = { navController.navigate(Screen.GuestWiFi.route) },
                     onNavigateToAPN = { navController.navigate(Screen.APN.route) },
                     onNavigateToLAN = { navController.navigate(Screen.LANSettings.route) },
                     onNavigateToDNS = { navController.navigate(Screen.DNSSettings.route) },
                     onNavigateToFirewall = { navController.navigate(Screen.Firewall.route) },
                     onNavigateToTelemetryBlocker = { navController.navigate(Screen.TelemetryBlocker.route) },
+                    onNavigateToWireGuard = { navController.navigate(Screen.WireGuard.route) },
+                    onNavigateToXray = { navController.navigate(Screen.Xray.route) },
                     onNavigateToVPNPassthrough = { navController.navigate(Screen.VPNPassthrough.route) },
                     onNavigateToQoS = { navController.navigate(Screen.QoS.route) },
                     onNavigateToDeviceControl = { navController.navigate(Screen.DeviceControl.route) },
                     onNavigateToScheduleReboot = { navController.navigate(Screen.ScheduleReboot.route) },
+                    onNavigateToVpnHub = { navController.navigate(Screen.VpnHub.route) },
+                    onNavigateToDataUsage = { navController.navigate(Screen.DataUsage.route) },
+                    onNavigateToTtl = { navController.navigate(Screen.Ttl.route) },
+                    onNavigateToClients = { navController.navigate(Screen.Clients.route) },
+                    onNavigateToUsb = { navController.navigate(Screen.USBMode.route) },
+                    onNavigateToScheduler = { navController.navigate(Screen.Scheduler.route) },
+                    onNavigateToDeviceInfo = { navController.navigate(Screen.DeviceInfo.route) },
+                    onNavigateToSms = { navController.navigate(Screen.SMSList.route) },
+                    onNavigateToStock = { section -> navController.navigate(Screen.StockTools.createRoute(section)) },
                 )
+            }
+            composable(Screen.VpnHub.route) {
+                VpnHubScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenWireGuard = { navController.navigate(Screen.WireGuard.route) },
+                    onOpenXray = { navController.navigate(Screen.Xray.route) },
+                    onOpenSplit = { navController.navigate(Screen.DualWifi.route) },
+                )
+            }
+            composable(Screen.DataUsage.route) {
+                DataUsageScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.StockTools.route) { entry ->
+                StockToolsScreen(
+                    section = entry.arguments?.getString("section") ?: "system",
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Screen.Ttl.route) {
+                TtlScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.Tools.route) {
                 ToolsListScreen(
@@ -350,6 +418,12 @@ fun AppNavigation() {
             }
             composable(Screen.TelemetryBlocker.route) {
                 TelemetryBlockerScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.WireGuard.route) {
+                WireGuardScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Xray.route) {
+                XrayScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.VPNPassthrough.route) {
                 VPNPassthroughScreen(onBack = { navController.popBackStack() })

@@ -326,8 +326,8 @@ object DeviceParser {
     fun parseWifiStatus(data: Map<String, Any?>): WifiStatus {
         return WifiStatus(
             wifiOn = (data["wifi_onoff"] as? String) == "1",
-            ssid2g = data["main2g_ssid"] as? String ?: "",
-            ssid5g = data["main5g_ssid"] as? String ?: "",
+            ssid2g = data["ssid_2g"] as? String ?: data["main2g_ssid"] as? String ?: "",
+            ssid5g = data["ssid_5g"] as? String ?: data["main5g_ssid"] as? String ?: "",
             radio2gDisabled = (data["radio2_disabled"] as? String) == "1",
             radio5gDisabled = (data["radio5_disabled"] as? String) == "1",
         )
@@ -442,14 +442,10 @@ object DeviceParser {
         return FormattedValue(number = roundTo(raw, dp), unit = unit, decimalPlaces = dp)
     }
 
-    fun formatSpeed(bytesPerSec: Double): String {
-        val c = speedComponents(bytesPerSec)
-        return "%.${c.decimalPlaces}f${c.unit.trim()}".format(c.number)
-    }
+    fun formatSpeed(bytesPerSec: Double): String = com.openu60.core.format.DisplayFormat.speed(bytesPerSec)
 
     fun formatBytes(bytes: Long): String {
-        val c = bytesComponents(bytes)
-        return "%.${c.decimalPlaces}f${c.unit.trim()}".format(c.number)
+        return com.openu60.core.format.DisplayFormat.bytes(bytes)
     }
 
     // MARK: - Helpers

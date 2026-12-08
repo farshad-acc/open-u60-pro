@@ -16,7 +16,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideAgentClient(): AgentClient = AgentClient()
+    fun provideAgentClient(@ApplicationContext context: Context): AgentClient = AgentClient(context)
 
     @Provides
     @Singleton

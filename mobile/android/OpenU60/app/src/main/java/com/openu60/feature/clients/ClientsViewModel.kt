@@ -41,7 +41,7 @@ class ClientsViewModel @Inject constructor(
                 var devices = DeviceParser.parseHostHints(data)
 
                 try {
-                    val leases = agentClient.getJSONArray("/api/network/dhcp-leases")
+                    val leases = agentClient.getJSONArray("/api/network/clients")
                     devices = DeviceParser.enrichWithDHCP(devices, leases)
                 } catch (_: Exception) {}
 

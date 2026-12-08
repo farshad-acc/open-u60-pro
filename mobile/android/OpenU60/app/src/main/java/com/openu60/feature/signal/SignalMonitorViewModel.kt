@@ -25,6 +25,8 @@ data class SignalMonitorState(
     /** Null hides the QoS readout: no data session, or an agent without the `bearer` field. */
     val bearer: BearerInfo? = null,
     val history: List<SignalSnapshot> = emptyList(),
+    val rsrpLog: List<Float> = emptyList(),
+    val sinrLog: List<Float> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
 ) {
@@ -45,6 +47,7 @@ class SignalMonitorViewModel @Inject constructor(
 
     private var pollingJob: Job? = null
     private val maxHistory = 60
+    private var hasLoaded = false
 
     init {
         viewModelScope.launch {
@@ -59,14 +62,21 @@ class SignalMonitorViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { fetchSignal() }
+        viewModelScope.launch { fetchSignal(showIndicator = true) }
+    }
+
+    fun shareCsv(onText: (String) -> Unit) {
+        viewModelScope.launch {
+            val csv = runCatching { agentClient.getJSON("/api/link/signal/csv") }.getOrNull()?.get("csv") as? String
+            if (!csv.isNullOrBlank()) onText(csv)
+        }
     }
 
     private fun startPolling() {
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             while (isActive) {
-                fetchSignal()
+                fetchSignal(showIndicator = !hasLoaded)
                 delay(authManager.pollInterval * 1000L)
             }
         }
@@ -77,8 +87,10 @@ class SignalMonitorViewModel @Inject constructor(
         pollingJob = null
     }
 
-    private suspend fun fetchSignal() {
-        _state.value = _state.value.copy(isLoading = true, error = null)
+    private suspend fun fetchSignal(showIndicator: Boolean) {
+        if (showIndicator) {
+            _state.value = _state.value.copy(isLoading = true, error = null)
+        }
         try {
             val data = agentClient.getJSON("/api/network/signal")
             val result = SignalParser.parseNetInfo(data)
@@ -88,6 +100,7 @@ class SignalMonitorViewModel @Inject constructor(
                 lteRSRP = result.lte.rsrp,
             )
             val newHistory = (_state.value.history + snapshot).takeLast(maxHistory)
+            val (rsrpLog, sinrLog) = loadRing()
 
             _state.value = _state.value.copy(
                 nr = result.nr,
@@ -96,17 +109,35 @@ class SignalMonitorViewModel @Inject constructor(
                 operatorInfo = result.operatorInfo,
                 bearer = SignalParser.parseBearer(data),
                 history = newHistory,
+                rsrpLog = rsrpLog.ifEmpty { newHistory.mapNotNull { it.nrRSRP?.toFloat() ?: it.lteRSRP?.toFloat() } },
+                sinrLog = sinrLog,
                 isLoading = false,
             )
+            hasLoaded = true
         } catch (e: AgentError.Unauthorized) {
             if (authManager.reauthenticate()) {
-                fetchSignal()
+                fetchSignal(showIndicator)
             } else {
+                hasLoaded = true
                 _state.value = _state.value.copy(isLoading = false, error = "Session expired")
             }
         } catch (e: Exception) {
+            hasLoaded = true
             _state.value = _state.value.copy(isLoading = false, error = e.message)
         }
+    }
+
+    private suspend fun loadRing(): Pair<List<Float>, List<Float>> {
+        val data = runCatching { agentClient.getJSON("/api/link/signal") }.getOrNull() ?: return emptyList<Float>() to emptyList()
+        val samples = data["samples"] as? List<*> ?: return emptyList<Float>() to emptyList()
+        val rsrp = mutableListOf<Float>()
+        val sinr = mutableListOf<Float>()
+        for (item in samples) {
+            val map = item as? Map<*, *> ?: continue
+            (map["rsrp"] as? Number)?.toFloat()?.let { rsrp += it }
+            (map["sinr"] as? Number)?.toFloat()?.let { sinr += it }
+        }
+        return rsrp to sinr
     }
 
     override fun onCleared() {

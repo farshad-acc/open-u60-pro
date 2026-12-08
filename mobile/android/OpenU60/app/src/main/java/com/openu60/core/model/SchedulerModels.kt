@@ -24,7 +24,11 @@ data class SchedulerJob(
         get() = when (scheduleType) {
             "recurring" -> {
                 val time = scheduleTime ?: "??:??"
-                val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                val dayNames = if (Locale.getDefault().language == "fa") {
+                    listOf("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه")
+                } else {
+                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                }
                 val dayStr = when {
                     scheduleDays.size == 7 -> "Every day"
                     scheduleDays == listOf(0, 1, 2, 3, 4) -> "Mon\u2013Fri"

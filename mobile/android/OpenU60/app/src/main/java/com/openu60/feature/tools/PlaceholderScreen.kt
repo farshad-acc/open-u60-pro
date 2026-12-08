@@ -1,5 +1,7 @@
 package com.openu60.feature.tools
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -43,8 +45,7 @@ fun PlaceholderScreen(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                "Requires ADB USB",
+            Text(stringResource(R.string.t_requires_adb_usb_18af232b),
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(modifier = Modifier.height(8.dp))

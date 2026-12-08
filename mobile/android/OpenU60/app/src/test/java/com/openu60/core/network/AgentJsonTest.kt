@@ -1,7 +1,10 @@
 package com.openu60.core.network
 
 import com.openu60.core.model.DeviceParser
+import com.openu60.core.model.QoSParser
 import com.openu60.feature.router.sim.SIMViewModel
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -70,6 +73,20 @@ class AgentJsonTest {
         assertEquals("unstamped replies leave it alone", 1L, client.identityRevision.value)
         assertEquals("89630000000000000027", data["sim_iccid"])
         assertEquals(1760860000000L, data["agent_instance"])
+    }
+
+    @Test
+    fun agentRetriesConnectFailuresButNotPostReadTimeouts() {
+        assertTrue(shouldRetryAgentCall("POST", ConnectException("no route")))
+        assertTrue(shouldRetryAgentCall("GET", SocketTimeoutException("timed out")))
+        assertFalse(shouldRetryAgentCall("POST", SocketTimeoutException("timed out")))
+    }
+
+    @Test
+    fun qosUnsupportedIsNotAFailure() {
+        val config = QoSParser.parse(mapOf("supported" to false, "reason" to "unsupported"))
+        assertFalse(config.supported)
+        assertTrue(QoSParser.parse(mapOf("qos_switch" to "1")).supported)
     }
 
     @Test

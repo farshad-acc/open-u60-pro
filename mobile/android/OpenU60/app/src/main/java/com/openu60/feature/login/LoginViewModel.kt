@@ -19,8 +19,11 @@ class LoginViewModel @Inject constructor(
     val authState = authManager.authState
     val errorMessage = authManager.errorMessage
 
-    private val _password = MutableStateFlow("")
+    private val _password = MutableStateFlow(if (authManager.rememberPassword) authManager.savedPassword else "")
     val password: StateFlow<String> = _password.asStateFlow()
+
+    private val _rememberPassword = MutableStateFlow(authManager.rememberPassword)
+    val rememberPassword: StateFlow<Boolean> = _rememberPassword.asStateFlow()
 
     private val _gateway = MutableStateFlow(authManager.resolveGateway())
     val gateway: StateFlow<String> = _gateway.asStateFlow()
@@ -31,6 +34,11 @@ class LoginViewModel @Inject constructor(
 
     fun updateGateway(value: String) {
         _gateway.value = value
+    }
+
+    fun setRememberPassword(value: Boolean) {
+        _rememberPassword.value = value
+        authManager.rememberPassword = value
     }
 
     fun login() {

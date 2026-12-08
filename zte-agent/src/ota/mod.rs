@@ -52,11 +52,23 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             channel: Channel::Stable,
-            automatic_checks: true,
+            // Off so a custom build is not replaced by the upstream channel.
+            automatic_checks: false,
             automatic_downloads: false,
             automatic_install: false,
         }
     }
+}
+
+/// Drop automatic update flags. An older settings file may still have them
+/// on; leaving them on would download the upstream agent over this build.
+fn disarm_automatic_updates(settings: &mut Settings) -> bool {
+    let armed =
+        settings.automatic_checks || settings.automatic_downloads || settings.automatic_install;
+    settings.automatic_checks = false;
+    settings.automatic_downloads = false;
+    settings.automatic_install = false;
+    armed
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -117,7 +129,11 @@ impl OtaManager {
             }
         }
         let mut settings = storage::read_json::<Settings>(&paths.settings).unwrap_or_default();
-        settings.automatic_install = false;
+        if disarm_automatic_updates(&mut settings) {
+            if let Err(error) = storage::write_json(&paths.settings, &settings) {
+                eprintln!("[ota] cannot save disabled automatic updates: {error}");
+            }
+        }
         let mut persistent = storage::read_json(&paths.state).unwrap_or_default();
         if let Some(message) = reconcile_startup_state(&paths, &mut persistent) {
             if let Err(error) = storage::write_json(&paths.state, &persistent) {
@@ -1621,6 +1637,25 @@ mod tests {
             .last_error
             .as_deref()
             .is_some_and(|error| error.contains("retry")));
+    }
+
+    #[test]
+    fn automatic_updates_stay_off_by_default() {
+        let settings = Settings::default();
+        assert!(!settings.automatic_checks);
+        assert!(!settings.automatic_downloads);
+        assert!(!settings.automatic_install);
+        let mut saved = Settings {
+            channel: Channel::Stable,
+            automatic_checks: true,
+            automatic_downloads: true,
+            automatic_install: true,
+        };
+        assert!(disarm_automatic_updates(&mut saved));
+        assert!(!saved.automatic_checks);
+        assert!(!saved.automatic_downloads);
+        assert!(!saved.automatic_install);
+        assert!(!disarm_automatic_updates(&mut saved));
     }
 
     #[test]

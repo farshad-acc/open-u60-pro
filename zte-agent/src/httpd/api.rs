@@ -843,6 +843,9 @@ mod tests {
             (Put, "/api/vpn/wireguard"),
             (Post, "/api/vpn/wireguard/enable"),
             (Post, "/api/vpn/wireguard/disable"),
+            (Put, "/api/vpn/xray"),
+            (Post, "/api/vpn/xray/enable"),
+            (Post, "/api/vpn/xray/disable"),
         ];
         for (m, p) in slow {
             assert_eq!(server::lane(m, p), Lane::Slow, "{m:?} {p}");
@@ -872,6 +875,7 @@ mod tests {
             (Post, "/api/speedtest/stop"),
             (Get, "/api/doh/status"),
             (Get, "/api/vpn/wireguard"),
+            (Get, "/api/vpn/xray"),
             (Get, "/api/device"),
             (Post, "/api/auth/login"),
         ];

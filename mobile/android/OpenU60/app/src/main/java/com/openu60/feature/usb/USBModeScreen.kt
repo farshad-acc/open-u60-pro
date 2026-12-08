@@ -1,5 +1,7 @@
 package com.openu60.feature.usb
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +31,7 @@ fun USBModeScreen(
     if (state.showModeSheet) {
         ModalBottomSheet(onDismissRequest = { viewModel.hideModeSheet() }) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Select USB Mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.t_select_usb_mode_8173d80c), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
                 listOf("none", "rndis", "ecm", "mtp", "adb").forEach { mode ->
                     ListItem(
@@ -46,7 +48,7 @@ fun USBModeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("USB Mode") },
+                title = { Text(stringResource(R.string.t_usb_mode_4fa957ed)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -86,7 +88,7 @@ fun USBModeScreen(
                 // Current status
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("USB Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_usb_status_23de0315), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         InfoRow("Current Mode", state.usbStatus.mode.ifBlank { "--" })
                         InfoRow("Cable", if (state.usbStatus.cableAttached) "Attached (${state.usbStatus.typecCC})" else "Disconnected")
@@ -100,7 +102,7 @@ fun USBModeScreen(
                     onClick = { viewModel.showModeSheet() },
                     enabled = !state.isLoading,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Change USB Mode") }
+                ) { Text(stringResource(R.string.t_change_usb_mode_3aab4d1b)) }
 
                 // Powerbank toggle
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -110,9 +112,8 @@ fun USBModeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text("Powerbank", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Provide power to connected devices via USB",
+                            Text(stringResource(R.string.t_powerbank_2c41a02c), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_provide_power_to_connect_d596570b),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

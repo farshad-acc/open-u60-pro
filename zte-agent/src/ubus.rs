@@ -1,16 +1,21 @@
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::Value;
+
+/// Client-side ubus deadline. A wedged firmware method used to block the
+/// settings lane until the process was killed. `ubus -t` is the same budget;
+/// the process is killed if the client ignores it.
+const UBUS_CALL_TIMEOUT_SECS: u64 = 12;
 
 /// Call `ubus call <object> <method> [<params>]` and parse JSON output.
 pub fn call(object: &str, method: &str, params: Option<&str>) -> Result<Value, String> {
     crate::httpd::gate::debug_assert_may_block();
-    let mut cmd = Command::new("ubus");
-    cmd.args(["call", object, method]);
-    if let Some(p) = params {
-        cmd.arg(p);
-    }
-    let output = cmd.output().map_err(|e| format!("ubus exec: {e}"))?;
+    let mut cmd = call_command(object, method, params);
+    let output = output_deadline(&mut cmd, Duration::from_secs(UBUS_CALL_TIMEOUT_SECS + 2))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stderr = match stderr.find("\nUsage:") {
@@ -30,17 +35,87 @@ pub fn call(object: &str, method: &str, params: Option<&str>) -> Result<Value, S
     serde_json::from_str(trimmed).map_err(|e| format!("ubus JSON parse: {e}"))
 }
 
+fn call_command(object: &str, method: &str, params: Option<&str>) -> Command {
+    let mut cmd = Command::new("ubus");
+    cmd.args([
+        "-t",
+        &UBUS_CALL_TIMEOUT_SECS.to_string(),
+        "call",
+        object,
+        method,
+    ]);
+    if let Some(params) = params {
+        cmd.arg(params);
+    }
+    cmd
+}
+
+/// Run a command and kill it if it is still alive after `timeout`.
+fn output_deadline(cmd: &mut Command, timeout: Duration) -> Result<std::process::Output, String> {
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("ubus exec: {e}"))?;
+    let pid = child.id() as i32;
+    let mut stdout = child.stdout.take();
+    let mut stderr = child.stderr.take();
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let waited = child.wait();
+        let _ = tx.send(waited);
+    });
+    let status = match rx.recv_timeout(timeout) {
+        Ok(Ok(status)) => status,
+        Ok(Err(error)) => return Err(format!("ubus exec: {error}")),
+        Err(_) => {
+            if pid > 1 {
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+            }
+            let _ = rx.recv_timeout(Duration::from_secs(2));
+            return Err(format!("ubus call timed out after {}s", timeout.as_secs()));
+        }
+    };
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    if let Some(pipe) = stdout.as_mut() {
+        let _ = pipe.read_to_end(&mut out);
+    }
+    if let Some(pipe) = stderr.as_mut() {
+        let _ = pipe.read_to_end(&mut err);
+    }
+    Ok(std::process::Output {
+        status,
+        stdout: out,
+        stderr: err,
+    })
+}
+
 /// A deadline-limited call for a bounded handover transaction.
-pub(crate) fn call_bounded(object: &str, method: &str, params: Option<&str>, seconds: u8) -> Result<Value, String> {
+pub(crate) fn call_bounded(
+    object: &str,
+    method: &str,
+    params: Option<&str>,
+    seconds: u8,
+) -> Result<Value, String> {
     crate::httpd::gate::debug_assert_may_block();
     let mut cmd = Command::new("ubus");
-    cmd.args(["-t", &seconds.max(1).to_string(), "call", object, method]);
-    if let Some(params) = params { cmd.arg(params); }
-    let output = cmd.output().map_err(|e| format!("ubus exec: {e}"))?;
-    if !output.status.success() { return Err(format!("bounded ubus {object} {method} failed")); }
+    let seconds = seconds.max(1);
+    cmd.args(["-t", &seconds.to_string(), "call", object, method]);
+    if let Some(params) = params {
+        cmd.arg(params);
+    }
+    let output = output_deadline(&mut cmd, Duration::from_secs(u64::from(seconds) + 2))
+        .map_err(|e| format!("ubus exec: {e}"))?;
+    if !output.status.success() {
+        return Err(format!("bounded ubus {object} {method} failed"));
+    }
     let text = String::from_utf8_lossy(&output.stdout);
-    if text.trim().is_empty() { Ok(Value::Null) }
-    else { serde_json::from_str(text.trim()).map_err(|e| format!("ubus JSON parse: {e}")) }
+    if text.trim().is_empty() {
+        Ok(Value::Null)
+    } else {
+        serde_json::from_str(text.trim()).map_err(|e| format!("ubus JSON parse: {e}"))
+    }
 }
 
 /// `ubus send <event> <payload>`: broadcasts an agent event to other processes on the router.
@@ -162,11 +237,44 @@ mod uci_show_tests {
     }
 
     #[test]
+    fn call_command_sets_a_client_timeout() {
+        let cmd = super::call_command("zwrt_router.api", "router_get_qos_switch", Some("{}"));
+        assert_eq!(cmd.get_program(), "ubus");
+        let args: Vec<_> = cmd
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            [
+                "-t",
+                "12",
+                "call",
+                "zwrt_router.api",
+                "router_get_qos_switch",
+                "{}"
+            ]
+        );
+    }
+
+    #[test]
     fn send_command_passes_event_and_compact_json() {
-        let cmd = super::send_command("zte_agent.sim_identity", &serde_json::json!({"phase": "online", "epoch": 1}));
+        let cmd = super::send_command(
+            "zte_agent.sim_identity",
+            &serde_json::json!({"phase": "online", "epoch": 1}),
+        );
         assert_eq!(cmd.get_program(), "ubus");
         let args: Vec<_> = cmd.get_args().collect();
-        assert_eq!(args, ["-t", "3", "send", "zte_agent.sim_identity", r#"{"epoch":1,"phase":"online"}"#]);
+        assert_eq!(
+            args,
+            [
+                "-t",
+                "3",
+                "send",
+                "zte_agent.sim_identity",
+                r#"{"epoch":1,"phase":"online"}"#
+            ]
+        );
     }
 }
 

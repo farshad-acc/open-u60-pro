@@ -1,5 +1,7 @@
 package com.openu60.feature.router.esim
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -99,46 +101,46 @@ fun RouterESimAddScreen(viewModel: RouterESimViewModel, onClose: () -> Unit) {
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
         Scaffold(topBar = {
-            TopAppBar(title = { Text("Add eSIM") }, actions = { TextButton(onClick = close) { Text(if (state.download.isBusy) "Close" else "Done") } })
+            TopAppBar(title = { Text(stringResource(R.string.t_add_esim_1933e3cb)) }, actions = { TextButton(onClick = close) { Text(if (state.download.isBusy) "Close" else "Done") } })
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (state.download.state !in setOf("idle", "cancelled") || state.operationInFlight) {
                     DownloadContent(state, viewModel, { viewModel.resetDownloadResult(); manual = true }, close)
                 } else {
                     Icon(Icons.Default.QrCodeScanner, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("Add a profile to your router", style = MaterialTheme.typography.headlineSmall)
-                    Text("Use the eSIM QR code from your operator. You’ll review the profile before installing it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.t_add_a_profile_to_your_ro_a7f193a8), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.t_use_the_esim_qr_code_fro_d6943979), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.connectionPhase == RouterESimConnectionPhase.DISCONNECTED || state.connectionPhase == RouterESimConnectionPhase.WAITING) {
                         Surface(color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f), shape = RoundedCornerShape(12.dp)) {
-                            Text("Your router has no mobile data connection. Connect it before downloading; your phone’s own data can’t be used.", Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.t_your_router_has_no_mobil_b8096a92), Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = scan, enabled = !reading, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("Scan QR code") }
+                            Button(onClick = scan, enabled = !reading, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.t_scan_qr_code_e7d8c306)) }
                             OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !reading, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Default.Photo, null); Spacer(Modifier.width(8.dp)); Text(if (reading) "Reading…" else "Choose QR from Photos")
                             }
-                            TextButton(onClick = { manual = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Keyboard, null); Spacer(Modifier.width(8.dp)); Text("Enter code manually") }
+                            TextButton(onClick = { manual = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Keyboard, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.t_enter_code_manually_988cc2a1)) }
                         }
                     }
                     if (manual || code.isNotEmpty()) {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("Activation code", style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.t_activation_code_e0a37243), style = MaterialTheme.typography.titleSmall)
                                 OutlinedTextField(code, { code = it; confirmationCode = ""; error = null }, label = { Text("LPA:1$…") }, modifier = Modifier.fillMaxWidth(),
                                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Password))
                                 parsed?.let { Text("Code ready · From ${it.server}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                                 if (parsed?.needsConfirmationCode == true) {
-                                    OutlinedTextField(confirmationCode, { confirmationCode = it }, label = { Text("Operator confirmation code") }, modifier = Modifier.fillMaxWidth(),
+                                    OutlinedTextField(confirmationCode, { confirmationCode = it }, label = { Text(stringResource(R.string.t_operator_confirmation_co_9ea3cfbb)) }, modifier = Modifier.fillMaxWidth(),
                                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-                                        supportingText = { Text("The separate code supplied by your operator (up to 64 characters).") })
+                                        supportingText = { Text(stringResource(R.string.t_the_separate_code_suppli_25861288)) })
                                 }
                                 Button(onClick = {
                                     if (parsed == null) error = RouterESimActivationCode.INVALID_MESSAGE
                                     else if (parsed.needsConfirmationCode && !RouterESimActivationCode.validConfirmationCode(confirmationCode)) error = "Enter the confirmation code from your operator (up to 64 characters)."
                                     else viewModel.startDownload(parsed.value, confirmationCode)
-                                }, enabled = code.isNotBlank() && !state.blocksSwitching && !reading) { Text("Read profile details") }
+                                }, enabled = code.isNotBlank() && !state.blocksSwitching && !reading) { Text(stringResource(R.string.t_read_profile_details_f4563de6)) }
                             }
                         }
                     }
@@ -146,14 +148,14 @@ fun RouterESimAddScreen(viewModel: RouterESimViewModel, onClose: () -> Unit) {
                     state.downloadNote?.let { note ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Can’t start this download", style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.t_can_t_start_this_downloa_35352b3b), style = MaterialTheme.typography.titleSmall)
                                 Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (note.contains("agent password required", true)) Text("Set the router agent password in Agent Settings, then try again.", style = MaterialTheme.typography.bodySmall)
+                                if (note.contains("agent password required", true)) Text(stringResource(R.string.t_set_the_router_agent_pas_1e14bacf), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
-                    Text("Your router needs internet to download the profile. Keep its Wi-Fi connected. Downloads usually take 10–60 seconds.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Your activation code is private and single-use. It is sent only to your router and isn’t saved by OpenU60.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.t_your_router_needs_intern_84d91298), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.t_your_activation_code_is__34705d5a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -172,28 +174,28 @@ private fun DownloadContent(state: RouterESimState, viewModel: RouterESimViewMod
                 "confirm" -> {
                     Text("Install ${download.displayName}?", style = MaterialTheme.typography.titleMedium)
                     download.name?.takeIf { it != download.displayName }?.let { Text(it) }
-                    Text("The profile will be installed on your router’s eSIM and stay inactive until you switch to it. Confirm within 2 minutes.")
-                    Button(onClick = viewModel::confirmDownload, enabled = !state.operationInFlight) { Text("Install profile") }
+                    Text(stringResource(R.string.t_the_profile_will_be_inst_f765a05f))
+                    Button(onClick = viewModel::confirmDownload, enabled = !state.operationInFlight) { Text(stringResource(R.string.t_install_profile_55f6d430)) }
                 }
                 "done" -> {
-                    Text("Added to your router. Your current profile is still active.")
+                    Text(stringResource(R.string.t_added_to_your_router_you_56e3262e))
                     val profile = state.profiles.firstOrNull { it.iccid == download.iccid }
                     if (profile?.canEnable == true) {
-                        Button(onClick = { viewModel.requestSwitch(profile); close() }, enabled = !state.blocksSwitching) { Text("Switch to it now") }
-                    } else TextButton(onClick = viewModel::refresh, enabled = !state.blocksSwitching) { Text("Refresh profiles") }
-                    OutlinedButton(onClick = close) { Text("Later") }
+                        Button(onClick = { viewModel.requestSwitch(profile); close() }, enabled = !state.blocksSwitching) { Text(stringResource(R.string.t_switch_to_it_now_7bbf9880)) }
+                    } else TextButton(onClick = viewModel::refresh, enabled = !state.blocksSwitching) { Text(stringResource(R.string.t_refresh_profiles_18a1b37c)) }
+                    OutlinedButton(onClick = close) { Text(stringResource(R.string.t_later_56e2f5d3)) }
                 }
                 "failed" -> {
                     Text(download.error ?: "The operator couldn’t add this profile.", color = MaterialTheme.colorScheme.error)
-                    Button(onClick = retry) { Text("Try again") }
+                    Button(onClick = retry) { Text(stringResource(R.string.t_try_again_042c862e)) }
                 }
                 else -> Text(if (download.step == "es10b_load_bound_profile_package") "Keep the router powered on. Installation can’t be cancelled at this stage." else "Keep your router connected to the internet. You can close this screen and return to check progress.")
             }
             state.downloadNote?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = viewModel::retryDownloadStatus, enabled = !state.operationInFlight) { Text("Check status") }
+                TextButton(onClick = viewModel::retryDownloadStatus, enabled = !state.operationInFlight) { Text(stringResource(R.string.t_check_status_07adf97a)) }
             }
-            if (download.canCancel) OutlinedButton(onClick = viewModel::cancelDownload, enabled = !state.operationInFlight) { Text("Cancel download", color = MaterialTheme.colorScheme.error) }
+            if (download.canCancel) OutlinedButton(onClick = viewModel::cancelDownload, enabled = !state.operationInFlight) { Text(stringResource(R.string.t_cancel_download_67bb11d0), color = MaterialTheme.colorScheme.error) }
         }
     }
 }

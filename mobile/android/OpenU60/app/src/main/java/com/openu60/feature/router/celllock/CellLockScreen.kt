@@ -1,5 +1,7 @@
 package com.openu60.feature.router.celllock
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +29,7 @@ fun CellLockScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Cell Lock") },
+                title = { Text(stringResource(R.string.t_cell_lock_3bcba4c1)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,7 +73,7 @@ fun CellLockScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Locked Cell", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_locked_cell_3d93e364), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
                             if (state.status.nrPCI.isNotBlank()) {
                                 InfoRow("NR PCI", state.status.nrPCI)
@@ -89,48 +91,48 @@ fun CellLockScreen(
                 // Lock controls
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Lock to Cell", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_lock_to_cell_cd21b4c3), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        Text("NR (5G)", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.t_nr_5g_c5ad985a), style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = state.nrPCI,
                                 onValueChange = { viewModel.updateField("nrPCI", it) },
-                                label = { Text("PCI") },
+                                label = { Text(stringResource(R.string.t_pci_eb178d7c)) },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                             )
                             OutlinedTextField(
                                 value = state.nrEARFCN,
                                 onValueChange = { viewModel.updateField("nrEARFCN", it) },
-                                label = { Text("EARFCN") },
+                                label = { Text(stringResource(R.string.t_earfcn_c3e41ec8)) },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                             )
                             OutlinedTextField(
                                 value = state.nrBand,
                                 onValueChange = { viewModel.updateField("nrBand", it) },
-                                label = { Text("Band") },
+                                label = { Text(stringResource(R.string.t_band_895f49cf)) },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                             )
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("LTE", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.t_lte_5e997a47), style = MaterialTheme.typography.labelLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = state.ltePCI,
                                 onValueChange = { viewModel.updateField("ltePCI", it) },
-                                label = { Text("PCI") },
+                                label = { Text(stringResource(R.string.t_pci_eb178d7c)) },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                             )
                             OutlinedTextField(
                                 value = state.lteEARFCN,
                                 onValueChange = { viewModel.updateField("lteEARFCN", it) },
-                                label = { Text("EARFCN") },
+                                label = { Text(stringResource(R.string.t_earfcn_c3e41ec8)) },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
                             )
@@ -142,13 +144,13 @@ fun CellLockScreen(
                                 onClick = { viewModel.lockCell() },
                                 enabled = !state.isLoading,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Lock") }
+                            ) { Text(stringResource(R.string.t_lock_891ebccd)) }
                             OutlinedButton(
                                 onClick = { viewModel.unlockCell() },
                                 enabled = !state.isLoading && state.status.locked,
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            ) { Text("Unlock") }
+                            ) { Text(stringResource(R.string.t_unlock_1526a17e)) }
                         }
                     }
                 }
@@ -156,13 +158,13 @@ fun CellLockScreen(
                 // Neighbor scan
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Neighbor Cells", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_neighbor_cells_66520b9d), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = { viewModel.scanNeighbors() },
                             enabled = !state.isLoading,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Scan Neighbors") }
+                        ) { Text(stringResource(R.string.t_scan_neighbors_b86128b1)) }
 
                         if (state.neighbors.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))

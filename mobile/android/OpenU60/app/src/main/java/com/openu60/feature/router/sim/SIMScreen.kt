@@ -1,5 +1,7 @@
 package com.openu60.feature.router.sim
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +34,7 @@ fun SIMScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SIM Management") },
+                title = { Text(stringResource(R.string.t_sim_management_bb97eb64)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -72,7 +74,7 @@ fun SIMScreen(
                 // SIM Info
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("SIM Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_sim_information_a5ed64f6), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         InfoRow("Status", state.simInfo.simStatus)
                         InfoRow("Operator", state.simInfo.operatorName)
@@ -88,7 +90,7 @@ fun SIMScreen(
                 // PIN Management
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("PIN Management", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_pin_management_448b9530), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(4.dp))
                         InfoRow("PIN Status", state.simInfo.pinStatus)
                         InfoRow("PIN Attempts", "${state.simInfo.pinAttempts}")
@@ -100,12 +102,12 @@ fun SIMScreen(
                                 onClick = { showPinDialog = true },
                                 enabled = !state.isLoading,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Verify PIN") }
+                            ) { Text(stringResource(R.string.t_verify_pin_bf57a776)) }
                             OutlinedButton(
                                 onClick = { showChangePinDialog = true },
                                 enabled = !state.isLoading,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Change PIN") }
+                            ) { Text(stringResource(R.string.t_change_pin_ef2c76f4)) }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,12 +115,12 @@ fun SIMScreen(
                                 onClick = { showPukDialog = true },
                                 enabled = !state.isLoading,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Enter PUK") }
+                            ) { Text(stringResource(R.string.t_enter_puk_e8066068)) }
                             OutlinedButton(
                                 onClick = { showNckDialog = true },
                                 enabled = !state.isLoading,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Unlock NCK") }
+                            ) { Text(stringResource(R.string.t_unlock_nck_a75e8a97)) }
                         }
                     }
                 }
@@ -126,7 +128,7 @@ fun SIMScreen(
                 // SIM Lock info
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("SIM Lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_sim_lock_d5305d10), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         InfoRow("NCK Trials Left", "${state.lockInfo.availableTrials}")
                     }
@@ -221,10 +223,10 @@ private fun PinInputDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text("OK") }
+            TextButton(onClick = { onConfirm(value) }, enabled = value.isNotBlank()) { Text(stringResource(R.string.t_ok_9ce3bd42)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.t_cancel_77dfd213)) }
         },
     )
 }
@@ -261,10 +263,10 @@ private fun TwoPinInputDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value1, value2) }, enabled = value1.isNotBlank() && value2.isNotBlank()) { Text("OK") }
+            TextButton(onClick = { onConfirm(value1, value2) }, enabled = value1.isNotBlank() && value2.isNotBlank()) { Text(stringResource(R.string.t_ok_9ce3bd42)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.t_cancel_77dfd213)) }
         },
     )
 }

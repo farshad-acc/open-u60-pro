@@ -1,5 +1,7 @@
 package com.openu60.feature.router.dns
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -28,7 +30,7 @@ fun DNSSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("DNS Settings") },
+                title = { Text(stringResource(R.string.t_dns_settings_7f2a7680)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -37,7 +39,7 @@ fun DNSSettingsScreen(
                 actions = {
                     if (state.dnsMode != DNSMode.DOH) {
                         TextButton(onClick = { viewModel.saveDNS() }, enabled = !state.isLoading) {
-                            Text("Save")
+                            Text(stringResource(R.string.t_save_efc007a3))
                         }
                     }
                 },
@@ -75,7 +77,7 @@ fun DNSSettingsScreen(
                 // Mode tabs
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("DNS Mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_dns_mode_6e5c16ef), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         TabRow(
                             selectedTabIndex = state.dnsMode.ordinal,
@@ -83,17 +85,17 @@ fun DNSSettingsScreen(
                             Tab(
                                 selected = state.dnsMode == DNSMode.AUTO,
                                 onClick = { viewModel.setDnsMode(DNSMode.AUTO) },
-                                text = { Text("Auto") },
+                                text = { Text(stringResource(R.string.t_auto_c614ba7c)) },
                             )
                             Tab(
                                 selected = state.dnsMode == DNSMode.CUSTOM,
                                 onClick = { viewModel.setDnsMode(DNSMode.CUSTOM) },
-                                text = { Text("Custom") },
+                                text = { Text(stringResource(R.string.t_custom_081ae3fd)) },
                             )
                             Tab(
                                 selected = state.dnsMode == DNSMode.DOH,
                                 onClick = { viewModel.setDnsMode(DNSMode.DOH) },
-                                text = { Text("DoH") },
+                                text = { Text(stringResource(R.string.t_doh_09c15560)) },
                             )
                         }
                     }
@@ -103,12 +105,12 @@ fun DNSSettingsScreen(
                 if (state.dnsMode == DNSMode.CUSTOM) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Custom DNS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_custom_dns_144c2282), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = state.dnsConfig.primaryDns,
                                 onValueChange = { viewModel.updateDnsConfig(state.dnsConfig.copy(primaryDns = it)) },
-                                label = { Text("Primary DNS") },
+                                label = { Text(stringResource(R.string.t_primary_dns_6914f9d2)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -116,7 +118,7 @@ fun DNSSettingsScreen(
                             OutlinedTextField(
                                 value = state.dnsConfig.secondaryDns,
                                 onValueChange = { viewModel.updateDnsConfig(state.dnsConfig.copy(secondaryDns = it)) },
-                                label = { Text("Secondary DNS") },
+                                label = { Text(stringResource(R.string.t_secondary_dns_ce7addf9)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -124,7 +126,7 @@ fun DNSSettingsScreen(
                             OutlinedTextField(
                                 value = state.dnsConfig.ipv6PrimaryDns,
                                 onValueChange = { viewModel.updateDnsConfig(state.dnsConfig.copy(ipv6PrimaryDns = it)) },
-                                label = { Text("IPv6 Primary DNS") },
+                                label = { Text(stringResource(R.string.t_ipv6_primary_dns_708418d2)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -132,7 +134,7 @@ fun DNSSettingsScreen(
                             OutlinedTextField(
                                 value = state.dnsConfig.ipv6SecondaryDns,
                                 onValueChange = { viewModel.updateDnsConfig(state.dnsConfig.copy(ipv6SecondaryDns = it)) },
-                                label = { Text("IPv6 Secondary DNS") },
+                                label = { Text(stringResource(R.string.t_ipv6_secondary_dns_5620ddfe)) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                             )
@@ -144,7 +146,7 @@ fun DNSSettingsScreen(
                 if (state.dnsMode == DNSMode.DOH) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("DNS-over-HTTPS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_dns_over_https_21432dee), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
 
                             if (state.dohStatus.enabled) {
@@ -161,20 +163,20 @@ fun DNSSettingsScreen(
                                         enabled = !state.isLoading,
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                    ) { Text("Disable DoH") }
+                                    ) { Text(stringResource(R.string.t_disable_doh_36e14cb8)) }
                                     Button(
                                         onClick = onNavigateToCache,
                                         modifier = Modifier.weight(1f),
-                                    ) { Text("View Cache") }
+                                    ) { Text(stringResource(R.string.t_view_cache_6fd5d261)) }
                                 }
                             } else {
-                                Text("DoH is not running", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.t_doh_is_not_running_6e333ddb), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Button(
                                     onClick = { viewModel.enableDoH() },
                                     enabled = !state.isLoading,
                                     modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Enable DoH") }
+                                ) { Text(stringResource(R.string.t_enable_doh_30696b7f)) }
                             }
                         }
                     }

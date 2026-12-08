@@ -35,7 +35,7 @@ class TelemetryBlockerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val data = agentClient.getJSON("/api/firewall/domain-filter")
+                val data = agentClient.getJSON("/api/router/domain-filter")
                 val config = TelemetryParser.parseDomainFilter(data)
                 _state.value = _state.value.copy(config = config, isLoading = false)
             } catch (e: AgentError.Unauthorized) {
@@ -50,7 +50,7 @@ class TelemetryBlockerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.putJSON("/api/firewall/domain-filter", mapOf("enable" to if (enabled) "1" else "0"))
+                agentClient.putJSON("/api/router/domain-filter", mapOf("enable" to if (enabled) "1" else "0"))
                 _state.value = _state.value.copy(message = "Filter ${if (enabled) "enabled" else "disabled"}", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
@@ -70,7 +70,7 @@ class TelemetryBlockerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.postJSON("/api/firewall/domain-filter/rule", mapOf("domain" to domain))
+                agentClient.putJSON("/api/router/domain-filter", mapOf("action" to "add", "domain" to domain, "enabled" to "1"))
                 _state.value = _state.value.copy(newDomain = "", message = "Rule added", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
@@ -85,7 +85,7 @@ class TelemetryBlockerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.deleteJSON("/api/firewall/domain-filter/rule", mapOf("id" to id))
+                agentClient.putJSON("/api/router/domain-filter", mapOf("action" to "delete", "id" to id))
                 _state.value = _state.value.copy(message = "Rule removed", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
@@ -104,7 +104,7 @@ class TelemetryBlockerViewModel @Inject constructor(
                 var added = 0
                 for (domain in TelemetryParser.knownTelemetryDomains) {
                     if (domain !in existing) {
-                        agentClient.postJSON("/api/firewall/domain-filter/rule", mapOf("domain" to domain))
+                        agentClient.putJSON("/api/router/domain-filter", mapOf("action" to "add", "domain" to domain, "enabled" to "1"))
                         added++
                     }
                 }

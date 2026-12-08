@@ -27,6 +27,7 @@ mod handlers;
 mod httpd;
 mod key_log;
 mod lan_test;
+mod link_suite;
 mod live_activity;
 mod modem_ext;
 mod network_ext;
@@ -35,6 +36,8 @@ mod ota;
 mod qrtr_uim;
 mod router;
 mod scheduler;
+mod sleep_hold;
+mod stock_panel;
 mod server;
 mod sim;
 mod sim_identity;
@@ -58,8 +61,13 @@ mod calendar;
 #[path = "web/qr_decode.rs"]
 mod qr_decode;
 mod wifi;
+mod vpn_catalog;
+mod wifi_split;
+#[cfg(test)]
+mod android_contract;
 mod wifi_watchdog;
 mod wireguard;
+mod xray;
 
 use std::sync::Arc;
 
@@ -137,6 +145,7 @@ fn main() {
     let connwd_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
     let ttl_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
     let wireguard_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
+    let xray_wan_rx = event_bus.subscribe("router_event_wan_connect_status");
     let dns_network_rx = dns_control::subscribe_network_changes(&event_bus);
     let identity_events = sim_identity::FIRMWARE_EVENTS
         .iter()
@@ -166,6 +175,10 @@ fn main() {
     state.tailscale.start_wan_watch(ts_wan_rx);
     state.ttl.start(ttl_wan_rx);
     state.wireguard.start(wireguard_wan_rx);
+    crate::wifi_split::boot(&state);
+    crate::wireguard::restart_dns_if_snippet_present();
+    crate::link_suite::boot(Arc::clone(&state));
+    state.xray.start(xray_wan_rx);
     state.ota.start();
     state.oos_policy.start(
         Box::new(oos_policy::DeviceEffects::new(Arc::clone(&state))),

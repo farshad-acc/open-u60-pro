@@ -59,6 +59,25 @@ class AuthManager @Inject constructor(
         get() = prefs.getBoolean("dark_mode", true)
         set(value) = prefs.edit().putBoolean("dark_mode", value).apply()
 
+    /** Font id: vazirmatn (default), sahel, or system. */
+    var appFont: String
+        get() = prefs.getString("app_font", "vazirmatn") ?: "vazirmatn"
+        set(value) = prefs.edit().putString("app_font", value).apply()
+
+    var rememberPassword: Boolean
+        get() = prefs.getBoolean("remember_password", true)
+        set(value) = prefs.edit().putBoolean("remember_password", value).apply()
+
+    var appLanguage: String
+        get() = prefs.getString("app_language", "fa") ?: "fa"
+        set(value) = prefs.edit().putString("app_language", value).apply()
+
+    fun forgetPassword() {
+        savedPassword = ""
+        rememberPassword = false
+        logout()
+    }
+
     fun detectGateway(): String {
         try {
             @Suppress("DEPRECATION")
@@ -86,7 +105,7 @@ class AuthManager @Inject constructor(
         return try {
             val token = agentClient.login(password)
             _authState.value = AuthState.LOGGED_IN
-            savedPassword = password
+            if (rememberPassword) savedPassword = password else savedPassword = ""
             Result.success(token)
         } catch (e: AgentError) {
             _authState.value = AuthState.ERROR

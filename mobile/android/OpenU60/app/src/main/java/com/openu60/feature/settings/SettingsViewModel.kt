@@ -1,6 +1,7 @@
 package com.openu60.feature.settings
 
 import androidx.lifecycle.ViewModel
+import com.openu60.applySavedLanguage
 import com.openu60.core.network.AgentClient
 import com.openu60.core.network.AuthManager
 import com.openu60.core.network.AuthState
@@ -27,6 +28,12 @@ class SettingsViewModel @Inject constructor(
     private val _darkMode = MutableStateFlow<Boolean?>(authManager.darkMode)
     val darkMode: StateFlow<Boolean?> = _darkMode.asStateFlow()
 
+    private val _appFont = MutableStateFlow(authManager.appFont)
+    val appFont: StateFlow<String> = _appFont.asStateFlow()
+
+    private val _language = MutableStateFlow(authManager.appLanguage)
+    val language: StateFlow<String> = _language.asStateFlow()
+
     fun updateGateway(value: String) {
         _gateway.value = value
         authManager.savedGateway = value
@@ -43,8 +50,23 @@ class SettingsViewModel @Inject constructor(
         authManager.darkMode = enabled
     }
 
+    fun selectFont(id: String) {
+        _appFont.value = id
+        authManager.appFont = id
+    }
+
     fun logout() {
         authManager.logout()
+    }
+
+    fun forgetPassword() {
+        authManager.forgetPassword()
+    }
+
+    fun setLanguage(code: String) {
+        authManager.appLanguage = code
+        _language.value = code
+        applySavedLanguage(code)
     }
 
     val isLoggedIn: Boolean

@@ -34,17 +34,24 @@ class STCViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val paramsData = agentClient.getJSON("/api/modem/stc/params")
+                val paramsData = agentClient.getJSON("/api/cell/stc/params")
                 var config = STCParser.parseParams(paramsData)
 
                 try {
-                    val statusData = agentClient.getJSON("/api/modem/stc/status")
+                    val statusData = agentClient.getJSON("/api/cell/stc/status")
                     config = STCParser.parseStatus(statusData, config)
                 } catch (_: Exception) {}
 
                 _state.value = _state.value.copy(config = config, isLoading = false)
             } catch (e: AgentError.Unauthorized) {
                 if (authManager.reauthenticate()) refresh() else setError(e.message)
+            } catch (e: AgentError.ServerError) {
+                _state.value = _state.value.copy(
+                    config = STCConfig(supported = false),
+                    isLoading = false,
+                    message = "Not supported on this firmware",
+                    messageIsError = false,
+                )
             } catch (e: Exception) {
                 setError(e.message)
             }
@@ -55,7 +62,8 @@ class STCViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.putJSON("/api/modem/stc", mapOf("stc_enable" to if (enabled) "1" else "0"))
+                val path = if (enabled) "/api/cell/stc/enable" else "/api/cell/stc/disable"
+                agentClient.postJSON(path)
                 _state.value = _state.value.copy(message = "STC ${if (enabled) "enabled" else "disabled"}", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {

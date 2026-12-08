@@ -44,7 +44,12 @@ class ProcessListViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            fetchProcesses()
+            _state.value = _state.value.copy(isLoading = true)
+            try {
+                fetchProcesses(showIndicator = false)
+            } finally {
+                _state.value = _state.value.copy(isLoading = false)
+            }
         }
     }
 
@@ -64,7 +69,7 @@ class ProcessListViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     message = "Killed ${killedList.size} daemons, freed ${freedMB} MB",
                 )
-                fetchProcesses()
+                fetchProcesses(showIndicator = false)
             } catch (e: AgentError.Unauthorized) {
                 authManager.reauthenticate()
                 setError("Session expired — please try again")
@@ -82,14 +87,14 @@ class ProcessListViewModel @Inject constructor(
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             while (isActive) {
-                fetchProcesses()
+                fetchProcesses(showIndicator = _state.value.processes.isEmpty())
                 delay(3000)
             }
         }
     }
 
-    private suspend fun fetchProcesses() {
-        if (_state.value.processes.isEmpty()) {
+    private suspend fun fetchProcesses(showIndicator: Boolean) {
+        if (showIndicator) {
             _state.value = _state.value.copy(isLoading = true)
         }
         try {

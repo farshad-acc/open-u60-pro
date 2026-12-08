@@ -1,5 +1,7 @@
 package com.openu60.feature.router.apn
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +34,7 @@ fun APNScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("APN Settings") },
+                title = { Text(stringResource(R.string.t_apn_settings_bf525bec)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -77,7 +79,7 @@ fun APNScreen(
                 // Mode toggle
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("APN Mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_apn_mode_778f3fbe), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
@@ -86,7 +88,7 @@ fun APNScreen(
                                 enabled = !state.isLoading,
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Auto")
+                            Text(stringResource(R.string.t_auto_c614ba7c))
                             Spacer(modifier = Modifier.width(16.dp))
                             RadioButton(
                                 selected = state.config.isManual,
@@ -94,7 +96,7 @@ fun APNScreen(
                                 enabled = !state.isLoading,
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Manual")
+                            Text(stringResource(R.string.t_manual_4e836fdc))
                         }
                     }
                 }
@@ -102,11 +104,11 @@ fun APNScreen(
                 // Profiles
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Profiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_profiles_0c2a9300), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
 
                         if (state.config.profiles.isEmpty()) {
-                            Text("No APN profiles", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_no_apn_profiles_fd1784eb), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
 
                         state.config.profiles.forEach { profile ->
@@ -133,7 +135,7 @@ fun APNScreen(
                                     Row {
                                         if (!profile.active) {
                                             TextButton(onClick = { viewModel.activateProfile(profile.id) }) {
-                                                Text("Activate")
+                                                Text(stringResource(R.string.t_activate_92ef0832))
                                             }
                                         }
                                         IconButton(onClick = { viewModel.showEditForm(profile) }) {
@@ -179,14 +181,14 @@ private fun APNFormDialog(
                 OutlinedTextField(
                     value = profile.name,
                     onValueChange = { onProfileChange(profile.copy(name = it)) },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.t_name_709a2322)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = profile.apn,
                     onValueChange = { onProfileChange(profile.copy(apn = it)) },
-                    label = { Text("APN") },
+                    label = { Text(stringResource(R.string.t_apn_4a7de9b1)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -196,7 +198,7 @@ private fun APNFormDialog(
                     OutlinedTextField(
                         value = profile.pdpTypeLabel,
                         onValueChange = {},
-                        label = { Text("PDP Type") },
+                        label = { Text(stringResource(R.string.t_pdp_type_daaade17)) },
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(pdpExpanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
@@ -217,7 +219,7 @@ private fun APNFormDialog(
                     OutlinedTextField(
                         value = profile.authModeLabel,
                         onValueChange = {},
-                        label = { Text("Auth Mode") },
+                        label = { Text(stringResource(R.string.t_auth_mode_2a30d5d5)) },
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(authExpanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
@@ -237,14 +239,14 @@ private fun APNFormDialog(
                     OutlinedTextField(
                         value = profile.username,
                         onValueChange = { onProfileChange(profile.copy(username = it)) },
-                        label = { Text("Username") },
+                        label = { Text(stringResource(R.string.t_username_84c29015)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = profile.password,
                         onValueChange = { onProfileChange(profile.copy(password = it)) },
-                        label = { Text("Password") },
+                        label = { Text(stringResource(R.string.t_password_8be3c943)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
@@ -252,10 +254,10 @@ private fun APNFormDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onSave, enabled = profile.name.isNotBlank() && profile.apn.isNotBlank()) { Text("Save") }
+            TextButton(onClick = onSave, enabled = profile.name.isNotBlank() && profile.apn.isNotBlank()) { Text(stringResource(R.string.t_save_efc007a3)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.t_cancel_77dfd213)) }
         },
     )
 }

@@ -10,7 +10,7 @@ import com.openu60.core.network.AgentError
 import com.openu60.core.network.AuthManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -87,7 +87,11 @@ class SIMViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.postJSON("/api/sim/pin/toggle", mapOf("enable" to enabled, "pin" to pin))
+                agentClient.postJSON("/api/sim/pin/mode", mapOf(
+                    "pin_num_m" to pin,
+                    "pin_mode" to if (enabled) 1 else 0,
+                    "pin_encode_flag" to "0",
+                ))
                 _state.value = _state.value.copy(
                     isLoading = false,
                     message = if (enabled) "PIN lock enabled" else "PIN lock disabled",
@@ -106,7 +110,7 @@ class SIMViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                agentClient.postJSON("/api/sim/puk/verify", mapOf("puk" to puk, "new_pin" to newPin))
+                agentClient.postJSON("/api/sim/pin/verify", mapOf("puk" to puk, "new_pin" to newPin))
                 _state.value = _state.value.copy(isLoading = false, message = "PUK verified, PIN reset", messageIsError = false)
                 refresh()
             } catch (e: AgentError.Unauthorized) {
@@ -146,7 +150,7 @@ class SIMViewModel @Inject constructor(
          * cancel that launch and crash the app past the catch (identity changes refresh while the
          * modem reloads the SIM, when these reads fail).
          */
-        internal suspend fun read(get: suspend (String) -> Map<String, Any?>): Pair<SIMInfo, SIMLockInfo> = coroutineScope {
+        internal suspend fun read(get: suspend (String) -> Map<String, Any?>): Pair<SIMInfo, SIMLockInfo> = supervisorScope {
             val info = async { get("/api/sim/info") }
             val lock = async { get(LOCK_TRIALS_PATH) }
             SIMParser.parseSIMInfo(info.await()) to SIMParser.parseSIMLock(lock.await())

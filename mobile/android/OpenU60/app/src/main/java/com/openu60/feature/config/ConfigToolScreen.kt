@@ -1,5 +1,7 @@
 package com.openu60.feature.config
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,7 +50,7 @@ fun ConfigToolScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Config Tool") },
+                title = { Text(stringResource(R.string.t_config_tool_139a5f7f)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -100,13 +102,11 @@ fun ConfigToolScreen(
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            "Import Config File",
+                        Text(stringResource(R.string.t_import_config_file_3b6754d9),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            "Select a ZXHN config.bin file to decrypt",
+                        Text(stringResource(R.string.t_select_a_zxhn_config_bin_49186e2d),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -116,7 +116,7 @@ fun ConfigToolScreen(
                         ) {
                             Icon(Icons.Default.Upload, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Select File")
+                            Text(stringResource(R.string.t_select_file_5c0c87ff))
                         }
                     }
                 }
@@ -124,8 +124,7 @@ fun ConfigToolScreen(
                 // Header info
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "File Info",
+                        Text(stringResource(R.string.t_file_info_72c28438),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -144,8 +143,7 @@ fun ConfigToolScreen(
                 // Key input
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "Decryption Key",
+                        Text(stringResource(R.string.t_decryption_key_238e518f),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -153,7 +151,7 @@ fun ConfigToolScreen(
                         OutlinedTextField(
                             value = serial,
                             onValueChange = viewModel::updateSerial,
-                            label = { Text("Device Serial (optional)") },
+                            label = { Text(stringResource(R.string.t_device_serial_optional_0c0246b1)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -161,7 +159,7 @@ fun ConfigToolScreen(
                         OutlinedTextField(
                             value = customKey,
                             onValueChange = viewModel::updateCustomKey,
-                            label = { Text("Custom Key (optional)") },
+                            label = { Text(stringResource(R.string.t_custom_key_optional_eaa8788c)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -190,7 +188,7 @@ fun ConfigToolScreen(
                     }
                     Icon(Icons.Default.LockOpen, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Decrypt")
+                    Text(stringResource(R.string.t_decrypt_72c38db3))
                 }
 
                 // Decrypted XML viewer
@@ -210,8 +208,7 @@ fun ConfigToolScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    "Decrypted XML",
+                                Text(stringResource(R.string.t_decrypted_xml_47a7ecb4),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -249,14 +246,14 @@ fun ConfigToolScreen(
                             enabled = !state.isLoading,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Re-encrypt ECB")
+                            Text(stringResource(R.string.t_re_encrypt_ecb_bbf50249))
                         }
                         OutlinedButton(
                             onClick = { viewModel.encrypt(ConfigHeader.PAYLOAD_TYPE_CBC) },
                             enabled = !state.isLoading,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Re-encrypt CBC")
+                            Text(stringResource(R.string.t_re_encrypt_cbc_bf763239))
                         }
                     }
 
@@ -269,7 +266,7 @@ fun ConfigToolScreen(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Export Encrypted File")
+                            Text(stringResource(R.string.t_export_encrypted_file_52b7cf73))
                         }
                     }
                 }

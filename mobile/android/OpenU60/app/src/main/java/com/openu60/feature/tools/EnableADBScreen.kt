@@ -1,5 +1,7 @@
 package com.openu60.feature.tools
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -48,7 +50,7 @@ class EnableADBViewModel @Inject constructor(
             _error.value = null
             _success.value = false
             try {
-                agentClient.putJSON("/api/device/usb/mode", mapOf("mode" to "debug"))
+                agentClient.putJSON("/api/usb/mode", mapOf("mode" to "debug"))
                 _success.value = true
             } catch (e: AgentError.Unauthorized) {
                 if (authManager.reauthenticate()) enableADB()
@@ -76,7 +78,7 @@ fun EnableADBScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Enable ADB") },
+                title = { Text(stringResource(R.string.t_enable_adb_209d0bed)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -94,7 +96,7 @@ fun EnableADBScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             if (authState != AuthState.LOGGED_IN) {
-                Text("Login required to enable ADB")
+                Text(stringResource(R.string.t_login_required_to_enable_a80c5c35))
                 return@Scaffold
             }
 
@@ -106,8 +108,7 @@ fun EnableADBScreen(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    "ADB Debug Mode Enabled",
+                Text(stringResource(R.string.t_adb_debug_mode_enabled_87f82ef4),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -125,8 +126,7 @@ fun EnableADBScreen(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    "Enable ADB Debug",
+                Text(stringResource(R.string.t_enable_adb_debug_e4ecaeb0),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -158,7 +158,7 @@ fun EnableADBScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("Enable ADB")
+                    Text(stringResource(R.string.t_enable_adb_209d0bed))
                 }
             }
         }

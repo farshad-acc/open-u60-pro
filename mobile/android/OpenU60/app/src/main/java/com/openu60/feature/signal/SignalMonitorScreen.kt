@@ -1,10 +1,13 @@
 package com.openu60.feature.signal
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.Button
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,7 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.openu60.core.components.AnimatedNumber
+import com.openu60.core.format.DisplayFormat
 import com.openu60.core.network.AuthState
+import com.openu60.feature.link.LinkText
+import com.openu60.feature.link.SignalChartBody
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,7 +32,7 @@ fun SignalMonitorScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Signal Monitor") })
+            TopAppBar(title = { Text(stringResource(R.string.t_signal_monitor_09a05655)) })
         },
     ) { padding ->
         if (authState != AuthState.LOGGED_IN) {
@@ -36,7 +42,7 @@ fun SignalMonitorScreen(
                     .padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Login required to monitor signal")
+                Text(stringResource(R.string.t_login_required_to_monito_2fc8784c))
             }
             return@Scaffold
         }
@@ -55,6 +61,22 @@ fun SignalMonitorScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val hint = if ((state.nr.rsrp ?: state.lte.rsrp ?: -140.0) > -100 && (state.nr.sinr ?: state.lte.sinr ?: 0.0) > 8) {
+                    stringResource(R.string.signal_hint_good)
+                } else {
+                    stringResource(R.string.signal_hint_weak)
+                }
+                LinkText(hint)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                SignalChartBody(state.rsrpLog, state.sinrLog) {
+                    viewModel.shareCsv { csv ->
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/csv"
+                            putExtra(android.content.Intent.EXTRA_TEXT, csv)
+                        }
+                        context.startActivity(android.content.Intent.createChooser(send, null))
+                    }
+                }
                 if (state.error != null) {
                     Card(
                         colors = CardDefaults.cardColors(
@@ -87,11 +109,11 @@ fun SignalMonitorScreen(
                         title = "5G NR",
                         badge = if (nrCaActive) "${1 + nr.sccCarriers.size} CC" else null,
                         rows = listOf(
-                            SignalRow("RSRP", nr.rsrp?.let { "${it.toInt()} dBm" } ?: "--", rsrpColor(nr.rsrp), numericValue = nr.rsrp?.toInt(), numericSuffix = " dBm"),
+                            SignalRow("RSRP", nr.rsrp?.let { DisplayFormat.dbm(it.toInt()) } ?: "--", rsrpColor(nr.rsrp)),
                             SignalRow("RSRQ", nr.rsrq?.let { "${it.toInt()} dB" } ?: "--", numericValue = nr.rsrq?.toInt(), numericSuffix = " dB"),
                             SignalRow("SINR", nr.sinr?.let { "${it.toInt()} dB" } ?: "--", sinrColor(nr.sinr), numericValue = nr.sinr?.toInt(), numericSuffix = " dB"),
-                            SignalRow("RSSI", nr.rssi?.let { "${it.toInt()} dBm" } ?: "--", numericValue = nr.rssi?.toInt(), numericSuffix = " dBm"),
-                            SignalRow("Band", if (nr.band.isNotBlank()) "n${nr.band}${if (nrCaActive) " · PCC" else ""}" else "--"),
+                            SignalRow("RSSI", nr.rssi?.let { DisplayFormat.dbm(it.toInt()) } ?: "--"),
+                            SignalRow("Band", if (nr.band.isNotBlank()) DisplayFormat.bandChip(nr.band, nr = true) + if (nrCaActive) " · PCC" else "" else "--"),
                             SignalRow("PCI", nr.pci.ifBlank { "--" }),
                             SignalRow("Cell ID", nr.cellID.ifBlank { "--" }),
                             SignalRow("ARFCN", nr.channel.ifBlank { "--" }),
@@ -113,11 +135,11 @@ fun SignalMonitorScreen(
                         badgeColor = if (showNR) Color(0xFFFF9800) else Color(0xFF2196F3),
                         secondBadge = if (lteCaActive) "${1 + lte.sccCarriers.size} CC" else null,
                         rows = listOf(
-                            SignalRow("RSRP", lte.rsrp?.let { "${it.toInt()} dBm" } ?: "--", rsrpColor(lte.rsrp), numericValue = lte.rsrp?.toInt(), numericSuffix = " dBm"),
+                            SignalRow("RSRP", lte.rsrp?.let { DisplayFormat.dbm(it.toInt()) } ?: "--", rsrpColor(lte.rsrp)),
                             SignalRow("RSRQ", lte.rsrq?.let { "${it.toInt()} dB" } ?: "--", numericValue = lte.rsrq?.toInt(), numericSuffix = " dB"),
                             SignalRow("SINR", lte.sinr?.let { "${it.toInt()} dB" } ?: "--", sinrColor(lte.sinr), numericValue = lte.sinr?.toInt(), numericSuffix = " dB"),
-                            SignalRow("RSSI", lte.rssi?.let { "${it.toInt()} dBm" } ?: "--", numericValue = lte.rssi?.toInt(), numericSuffix = " dBm"),
-                            SignalRow("Band", if (lte.band.isNotBlank()) "B${lte.band}${if (lteCaActive) " · PCC" else ""}" else "--"),
+                            SignalRow("RSSI", lte.rssi?.let { DisplayFormat.dbm(it.toInt()) } ?: "--"),
+                            SignalRow("Band", if (lte.band.isNotBlank()) DisplayFormat.bandChip(lte.band, nr = false) + if (lteCaActive) " · PCC" else "" else "--"),
                             SignalRow("PCI", lte.pci.ifBlank { "--" }),
                             SignalRow("Cell ID", lte.cellID.ifBlank { "--" }),
                             SignalRow("EARFCN", lte.earfcn.ifBlank { "--" }),
@@ -134,7 +156,7 @@ fun SignalMonitorScreen(
                     SignalPanel(
                         title = "WCDMA",
                         rows = listOf(
-                            SignalRow("RSCP", wcdma.rscp?.let { "${it.toInt()} dBm" } ?: "--", numericValue = wcdma.rscp?.toInt(), numericSuffix = " dBm"),
+                            SignalRow("RSCP", wcdma.rscp?.let { DisplayFormat.dbm(it.toInt()) } ?: "--"),
                             SignalRow("Ec/Io", wcdma.ecio?.let { "${it.toInt()} dB" } ?: "--", numericValue = wcdma.ecio?.toInt(), numericSuffix = " dB"),
                         ),
                     )
@@ -266,8 +288,7 @@ private fun SignalPanel(
 private fun RSRPHistoryCard(history: List<com.openu60.core.model.SignalSnapshot>) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "RSRP History",
+            Text(stringResource(R.string.t_rsrp_history_8b39b443),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -278,13 +299,13 @@ private fun RSRPHistoryCard(history: List<com.openu60.core.model.SignalSnapshot>
 
             if (nrValues.isNotEmpty()) {
                 Text(
-                    "NR: min ${nrValues.min().toInt()} / avg ${nrValues.average().toInt()} / max ${nrValues.max().toInt()} dBm",
+                    DisplayFormat.ltr("NR: min ${nrValues.min().toInt()} / avg ${nrValues.average().toInt()} / max ${nrValues.max().toInt()} dBm"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             if (lteValues.isNotEmpty()) {
                 Text(
-                    "LTE: min ${lteValues.min().toInt()} / avg ${lteValues.average().toInt()} / max ${lteValues.max().toInt()} dBm",
+                    DisplayFormat.ltr("LTE: min ${lteValues.min().toInt()} / avg ${lteValues.average().toInt()} / max ${lteValues.max().toInt()} dBm"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -323,8 +344,7 @@ private fun SCCCarrierSection(carrier: com.openu60.core.model.LTECarrier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                "SCC",
+            Text(stringResource(R.string.t_scc_899bf6f7),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -338,7 +358,7 @@ private fun SCCCarrierSection(carrier: com.openu60.core.model.LTECarrier) {
         }
         Text(
             buildString {
-                if (carrier.band.isNotBlank()) append("B${carrier.band}")
+                if (carrier.band.isNotBlank()) append(DisplayFormat.bandChip(carrier.band, nr = false))
                 if (carrier.pci.isNotBlank()) append(" · PCI ${carrier.pci}")
                 if (carrier.bandwidth.isNotBlank()) append(" · BW ${carrier.bandwidth}")
             }.ifBlank { "--" },
@@ -349,7 +369,7 @@ private fun SCCCarrierSection(carrier: com.openu60.core.model.LTECarrier) {
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("RSRP ${carrier.rsrp?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall, color = rsrpColor(carrier.rsrp))
+            Text(carrier.rsrp?.let { "RSRP ${DisplayFormat.dbm(it.toInt())}" } ?: "RSRP --", style = MaterialTheme.typography.bodySmall, color = rsrpColor(carrier.rsrp))
             Text("RSRQ ${carrier.rsrq?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall)
             Text("SINR ${carrier.sinr?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall, color = sinrColor(carrier.sinr))
             Text("RSSI ${carrier.rssi?.let { "${it.toInt()}" } ?: "--"}", style = MaterialTheme.typography.bodySmall)

@@ -1,5 +1,7 @@
 package com.openu60.feature.tools.process
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,7 +43,7 @@ fun ProcessListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Processes") },
+                title = { Text(stringResource(R.string.t_processes_ed7308bb)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -55,7 +57,7 @@ fun ProcessListScreen(
                                 contentColor = MaterialTheme.colorScheme.error,
                             ),
                         ) {
-                            Text("Kill All Bloat")
+                            Text(stringResource(R.string.t_kill_all_bloat_719ef96a))
                         }
                     }
                 },
@@ -64,7 +66,7 @@ fun ProcessListScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         PullToRefreshBox(
-            isRefreshing = state.isLoading && state.processes.isEmpty(),
+            isRefreshing = state.isLoading,
             onRefresh = { viewModel.refresh() },
             modifier = Modifier
                 .fillMaxSize()
@@ -140,7 +142,7 @@ fun ProcessListScreen(
     if (showKillAllConfirm) {
         AlertDialog(
             onDismissRequest = { showKillAllConfirm = false },
-            title = { Text("Kill All Bloat Daemons?") },
+            title = { Text(stringResource(R.string.t_kill_all_bloat_daemons_33a4f4a5)) },
             text = { Text("This will SIGKILL ${state.bloatCount} bloat daemons. They will return on reboot.") },
             confirmButton = {
                 TextButton(
@@ -152,12 +154,12 @@ fun ProcessListScreen(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Text("Kill All")
+                    Text(stringResource(R.string.t_kill_all_c8a85cad))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showKillAllConfirm = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.t_cancel_77dfd213))
                 }
             },
         )
@@ -180,12 +182,12 @@ fun ProcessListScreen(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Text("Kill")
+                    Text(stringResource(R.string.t_kill_7b932e77))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { killSinglePid = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.t_cancel_77dfd213))
                 }
             },
         )

@@ -25,7 +25,7 @@ final class ScheduleRebootViewModel {
         message = nil
 
         do {
-            let data = try await client.getJSON("/api/modem/schedule-reboot")
+            let data = try await client.getJSON("/api/device/schedule-reboot")
             config = ScheduleRebootParser.parse(data)
             editEnabled = config.enabled
             editTime = parseTime(config.time)
@@ -46,7 +46,7 @@ final class ScheduleRebootViewModel {
         let daysStr = editDays.sorted().joined(separator: ",")
 
         do {
-            let _ = try await client.putJSON("/api/modem/schedule-reboot", body: [
+            let _ = try await client.putJSON("/api/device/schedule-reboot", body: [
                 "auto_reboot_enable": editEnabled ? "1" : "0",
                 "auto_reboot_time": timeStr,
                 "auto_reboot_days": daysStr

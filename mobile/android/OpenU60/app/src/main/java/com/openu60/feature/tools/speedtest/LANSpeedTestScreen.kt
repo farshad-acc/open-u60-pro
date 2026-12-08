@@ -1,5 +1,7 @@
 package com.openu60.feature.tools.speedtest
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +32,7 @@ fun LANSpeedTestScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("LAN Speed Test") },
+                title = { Text(stringResource(R.string.t_lan_speed_test_98ce75a8)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -69,8 +71,7 @@ fun LANSpeedTestScreen(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ),
             ) {
-                Text(
-                    "Measures WiFi link speed between this device and the router. Does not use internet data.",
+                Text(stringResource(R.string.t_measures_wifi_link_speed_f52845d0),
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -110,8 +111,7 @@ fun LANSpeedTestScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        Text(
-                            "Mbps",
+                        Text(stringResource(R.string.t_mbps_576c9b59),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -164,7 +164,7 @@ fun LANSpeedTestScreen(
             if (state.phase == "complete") {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Results", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_results_612e12d2), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             ResultValue(

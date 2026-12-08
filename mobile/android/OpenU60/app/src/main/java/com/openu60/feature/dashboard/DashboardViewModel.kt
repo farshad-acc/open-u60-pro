@@ -10,7 +10,7 @@ import com.openu60.core.network.AuthState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +38,10 @@ class DashboardViewModel @Inject constructor(
 
     // Traffic
     val speed = MutableStateFlow(TrafficSpeed.zero)
+    val speedHistory = MutableStateFlow<List<Float>>(emptyList())
+    val usageUsed = MutableStateFlow(0L)
+    val usageCap = MutableStateFlow(0L)
+    private val speedTrace = ArrayDeque<Pair<Long, Float>>()
     val trafficStats = MutableStateFlow(TrafficStats.empty)
 
     // Network
@@ -51,9 +55,21 @@ class DashboardViewModel @Inject constructor(
     val isMobileDataOff = MutableStateFlow(false)
     val simPinRequired = MutableStateFlow(false)
     val simPukRequired = MutableStateFlow(false)
+    val splitEnabled = MutableStateFlow(false)
+    val vpnSsid = MutableStateFlow("_-Farshad-_")
+    val directSsid = MutableStateFlow("-Farshad-")
+    val neverSleep = MutableStateFlow(false)
+    val sleepHeld = MutableStateFlow(false)
+    val splitMessage = MutableStateFlow<String?>(null)
+    val vpnBand = MutableStateFlow("both")
+    val directBand = MutableStateFlow("both")
+    val vpnChoices = MutableStateFlow<List<Map<String, Any?>>>(emptyList())
+    val vpnMessage = MutableStateFlow<String?>(null)
 
     // UI state
-    val isLoading = MutableStateFlow(false)
+    /** Pull-to-refresh and the first load only. Background polls stay false. */
+    val isRefreshing = MutableStateFlow(false)
+    private var hasLoaded = false
     val error = MutableStateFlow<String?>(null)
     val lastUpdated = MutableStateFlow(0L)
 
@@ -79,14 +95,47 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { fetchAll() }
+        viewModelScope.launch {
+            isRefreshing.value = true
+            try {
+                fetchAll()
+            } finally {
+                hasLoaded = true
+                isRefreshing.value = false
+            }
+        }
+        loadVpnChoices()
     }
 
+    private var eventsLive = false
+
     private fun startPolling() {
+        loadVpnChoices()
         pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
+            launch {
+                while (isActive) {
+                    try {
+                        eventsLive = true
+                        client.readEventStream { fetchAll() }
+                    } catch (_: Exception) {
+                        eventsLive = false
+                    }
+                    eventsLive = false
+                    delay(5_000)
+                }
+            }
+            if (!hasLoaded) {
+                isRefreshing.value = true
+                try {
+                    fetchAll()
+                } finally {
+                    hasLoaded = true
+                    isRefreshing.value = false
+                }
+            }
             while (isActive) {
-                fetchAll()
+                if (!eventsLive) fetchAll()
                 delay(authManager.pollInterval * 1000L)
             }
         }
@@ -98,12 +147,11 @@ class DashboardViewModel @Inject constructor(
     }
 
     private suspend fun fetchAll() {
-        isLoading.value = true
         error.value = null
         try {
             fetchSignal()
 
-            coroutineScope {
+            supervisorScope {
                 val batteryJob = async { fetchBattery() }
                 val thermalJob = async { fetchThermal() }
                 val trafficJob = async { fetchTraffic() }
@@ -114,6 +162,9 @@ class DashboardViewModel @Inject constructor(
                 val modemJob = async { fetchModemStatus() }
                 val dataJob = async { fetchMobileDataStatus() }
                 val simJob = async { fetchSimStatus() }
+                val splitJob = async { fetchSplit() }
+                val sleepJob = async { fetchSleep() }
+                val usageJob = async { fetchUsage() }
 
                 batteryJob.await()
                 thermalJob.await()
@@ -125,6 +176,9 @@ class DashboardViewModel @Inject constructor(
                 modemJob.await()
                 dataJob.await()
                 simJob.await()
+                splitJob.await()
+                sleepJob.await()
+                usageJob.await()
             }
 
             lastUpdated.value = System.currentTimeMillis()
@@ -141,7 +195,6 @@ class DashboardViewModel @Inject constructor(
         } catch (e: Exception) {
             error.value = e.message ?: "Unknown error"
         }
-        isLoading.value = false
     }
 
     private suspend fun fetchSignal() {
@@ -254,6 +307,32 @@ class DashboardViewModel @Inject constructor(
                     return
                 }
             } catch (_: Exception) {}
+        } catch (_: Exception) {
+        } finally {
+            recordSpeedSample()
+        }
+    }
+
+    private fun recordSpeedSample() {
+        val now = System.currentTimeMillis()
+        speedTrace.addLast(now to speed.value.downloadBytesPerSec.toFloat())
+        while (speedTrace.isNotEmpty() && now - speedTrace.first().first > 60_000L) {
+            speedTrace.removeFirst()
+        }
+        speedHistory.value = speedTrace.map { it.second }
+    }
+
+    private suspend fun fetchUsage() {
+        try {
+            val data = client.getJSON("/api/data-usage")
+            val month = data["month"] as? Map<*, *>
+            val rx = DeviceParser.asLong(month?.get("rx_bytes")) ?: 0L
+            val tx = DeviceParser.asLong(month?.get("tx_bytes")) ?: 0L
+            usageUsed.value = rx + tx
+            val limit = data["limit"] as? Map<*, *>
+            val enabled = limit?.get("enabled") == true
+            val bytes = DeviceParser.asLong(limit?.get("bytes")) ?: 0L
+            usageCap.value = if (enabled && bytes > 0L) bytes else 0L
         } catch (_: Exception) {}
     }
 
@@ -346,6 +425,109 @@ class DashboardViewModel @Inject constructor(
             simPukRequired.value = simStates.contains("PUK", ignoreCase = true)
                 || modemState.contains("SIM PUK", ignoreCase = true)
         } catch (_: Exception) {}
+    }
+
+    private suspend fun fetchSplit() {
+        try {
+            val data = client.getJSON("/api/wifi/split")
+            splitEnabled.value = data["enabled"] == true || data["configured"] == true
+            (data["vpn_ssid"] as? String)?.takeIf { it.isNotBlank() }?.let { vpnSsid.value = it }
+            (data["direct_ssid"] as? String)?.takeIf { it.isNotBlank() }?.let { directSsid.value = it }
+            (data["vpn_band"] as? String)?.let { vpnBand.value = it }
+            (data["direct_band"] as? String)?.let { directBand.value = it }
+        } catch (_: Exception) {}
+    }
+
+    private suspend fun fetchSleep() {
+        try {
+            val data = client.getJSON("/api/device/auto-sleep")
+            val held = data["held"] == true
+            sleepHeld.value = held
+            val enabled = if (held) data["saved_enabled"] == true else data["enabled"] == true || data["enabled"] == "1"
+            val timeout = (if (held) data["saved_timeout"] else data["timeout"])?.toString()
+            neverSleep.value = !enabled || timeout == "-1"
+        } catch (_: Exception) {}
+    }
+
+    fun setNeverSleep(on: Boolean) {
+        viewModelScope.launch {
+            try {
+                client.putJSON(
+                    "/api/device/auto-sleep",
+                    mapOf("enabled" to !on, "timeout" to if (on) "-1" else "10"),
+                )
+                neverSleep.value = on
+            } catch (e: Exception) {
+                error.value = e.message
+            }
+        }
+    }
+
+    fun saveSplit(enabled: Boolean, vpn: String, direct: String, vpnKey: String, directKey: String, vpnBandChoice: String, directBandChoice: String) {
+        viewModelScope.launch {
+            try {
+                val body = mutableMapOf<String, Any>(
+                    "enabled" to enabled,
+                    "vpn_ssid" to vpn,
+                    "direct_ssid" to direct,
+                    "vpn_band" to vpnBandChoice,
+                    "direct_band" to directBandChoice,
+                )
+                if (vpnKey.isNotBlank()) body["vpn_key"] = vpnKey
+                if (directKey.isNotBlank()) body["direct_key"] = directKey
+                client.putJSON("/api/wifi/split", body)
+                splitEnabled.value = enabled
+                vpnSsid.value = vpn
+                directSsid.value = direct
+                vpnBand.value = vpnBandChoice
+                directBand.value = directBandChoice
+                splitMessage.value = null
+            } catch (e: Exception) {
+                splitMessage.value = e.message ?: "Not supported on this firmware"
+            }
+        }
+    }
+
+    fun loadVpnChoices() {
+        viewModelScope.launch {
+            try {
+                val data = client.getJSON("/api/vpn/catalog")
+                @Suppress("UNCHECKED_CAST")
+                val tunnels = data["tunnels"] as? List<Map<String, Any?>> ?: emptyList()
+                @Suppress("UNCHECKED_CAST")
+                val unsupported = data["unsupported"] as? List<Map<String, Any?>> ?: emptyList()
+                vpnChoices.value = tunnels + unsupported
+                vpnMessage.value = null
+            } catch (e: Exception) {
+                vpnMessage.value = e.message
+            }
+        }
+    }
+
+    fun reboot() {
+        viewModelScope.launch {
+            try {
+                client.postJSON("/api/device/reboot", emptyMap())
+            } catch (e: Exception) {
+                error.value = e.message
+            }
+        }
+    }
+
+    fun selectVpn(id: String) {
+        viewModelScope.launch {
+            try {
+                val data = client.postJSON("/api/vpn/select", mapOf("id" to id))
+                if (data["supported"] == false) {
+                    vpnMessage.value = data["reason"] as? String ?: "Not supported on this firmware"
+                } else {
+                    vpnMessage.value = null
+                    loadVpnChoices()
+                }
+            } catch (e: Exception) {
+                vpnMessage.value = e.message ?: "Not supported on this firmware"
+            }
+        }
     }
 
     override fun onCleared() {

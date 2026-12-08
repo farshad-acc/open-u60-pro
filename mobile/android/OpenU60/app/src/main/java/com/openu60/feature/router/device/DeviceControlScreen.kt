@@ -1,5 +1,7 @@
 package com.openu60.feature.router.device
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,15 +31,15 @@ fun DeviceControlScreen(
     if (state.showRebootConfirm) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissRebootConfirm() },
-            title = { Text("Reboot Device") },
-            text = { Text("Are you sure you want to reboot the device?") },
+            title = { Text(stringResource(R.string.t_reboot_device_e572a552)) },
+            text = { Text(stringResource(R.string.t_are_you_sure_you_want_to_084a936f)) },
             confirmButton = {
                 TextButton(onClick = { viewModel.reboot() }) {
-                    Text("Reboot", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.t_reboot_c7116629), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissRebootConfirm() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissRebootConfirm() }) { Text(stringResource(R.string.t_cancel_77dfd213)) }
             },
         )
     }
@@ -46,15 +48,15 @@ fun DeviceControlScreen(
     if (state.showResetConfirm) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissResetConfirm() },
-            title = { Text("Factory Reset") },
-            text = { Text("This will erase all settings and restore the device to factory defaults. This action cannot be undone.") },
+            title = { Text(stringResource(R.string.t_factory_reset_d13710fc)) },
+            text = { Text(stringResource(R.string.t_this_will_erase_all_sett_b1ebce7b)) },
             confirmButton = {
                 TextButton(onClick = { viewModel.factoryReset() }) {
-                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.t_reset_44c57abd), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissResetConfirm() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissResetConfirm() }) { Text(stringResource(R.string.t_cancel_77dfd213)) }
             },
         )
     }
@@ -62,7 +64,7 @@ fun DeviceControlScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Device Control") },
+                title = { Text(stringResource(R.string.t_device_control_6dbe211b)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -105,7 +107,7 @@ fun DeviceControlScreen(
                 if (state.chargeControlLoaded) {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Charge Limit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_charge_limit_1ddae6c9), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
 
                             ToggleRow("Charge Limit", state.chargeLimitEnabled) {
@@ -116,7 +118,7 @@ fun DeviceControlScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 var sliderValue by remember(state.chargeLimit) { mutableFloatStateOf(state.chargeLimit.toFloat()) }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Stop at ", style = MaterialTheme.typography.bodyLarge)
+                                    Text(stringResource(R.string.t_stop_at_8830310a), style = MaterialTheme.typography.bodyLarge)
                                     AnimatedNumber(
                                         value = sliderValue.toInt(),
                                         style = MaterialTheme.typography.bodyLarge,
@@ -139,7 +141,7 @@ fun DeviceControlScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Resume gap: ", style = MaterialTheme.typography.bodyLarge)
+                                        Text(stringResource(R.string.t_resume_gap_ce548b6b), style = MaterialTheme.typography.bodyLarge)
                                         AnimatedNumber(
                                             value = state.hysteresis,
                                             style = MaterialTheme.typography.bodyLarge,
@@ -153,14 +155,14 @@ fun DeviceControlScreen(
                                                 viewModel.setChargeLimit(true, state.chargeLimit, newVal)
                                             },
                                             enabled = state.hysteresis > 1,
-                                        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                                        ) { Text(stringResource(R.string.t_s_6a4e6e72), style = MaterialTheme.typography.titleLarge) }
                                         IconButton(
                                             onClick = {
                                                 val newVal = (state.hysteresis + 1).coerceAtMost(20)
                                                 viewModel.setChargeLimit(true, state.chargeLimit, newVal)
                                             },
                                             enabled = state.hysteresis < 20,
-                                        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                                        ) { Text(stringResource(R.string.t_s_a979ef10), style = MaterialTheme.typography.titleLarge) }
                                     }
                                 }
                             }
@@ -176,8 +178,7 @@ fun DeviceControlScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
-                                Text(
-                                    "Stops charging at the set level. Extends battery lifespan.",
+                                Text(stringResource(R.string.t_stops_charging_at_the_se_c2468d77),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -189,7 +190,7 @@ fun DeviceControlScreen(
                 // Other toggles
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Power Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_power_settings_ac893d57), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
 
                         if (state.powerSaveLoaded) {
@@ -209,7 +210,7 @@ fun DeviceControlScreen(
                                 val currentIndex = presets.indexOf(currentMinutes).coerceAtLeast(0)
                                 var sliderIndex by remember(currentIndex) { mutableFloatStateOf(currentIndex.toFloat()) }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Idle timeout: ", style = MaterialTheme.typography.bodyLarge)
+                                    Text(stringResource(R.string.t_idle_timeout_cbe90517), style = MaterialTheme.typography.bodyLarge)
                                     AnimatedNumber(
                                         value = presets[sliderIndex.toInt().coerceIn(0, presets.lastIndex)],
                                         style = MaterialTheme.typography.bodyLarge,
@@ -229,8 +230,7 @@ fun DeviceControlScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    "Sleeps when no WiFi clients are connected and idle timeout expires.",
+                                Text(stringResource(R.string.t_sleeps_when_no_wifi_clie_7da6e1d5),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -242,20 +242,20 @@ fun DeviceControlScreen(
                 // Reboot & Reset
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Device Actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_device_actions_b5c3741f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = { viewModel.showRebootConfirm() },
                             enabled = !controlsDisabled,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Reboot Device") }
+                        ) { Text(stringResource(R.string.t_reboot_device_e572a552)) }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = { viewModel.showResetConfirm() },
                             enabled = !controlsDisabled,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        ) { Text("Factory Reset") }
+                        ) { Text(stringResource(R.string.t_factory_reset_d13710fc)) }
                     }
                 }
             }

@@ -1,5 +1,7 @@
 package com.openu60.feature.router.qos
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +29,7 @@ fun QoSScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("QoS") },
+                title = { Text(stringResource(R.string.t_qos_4c6ef0ac)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -71,14 +73,17 @@ fun QoSScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text("Quality of Service", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Prioritize traffic for better performance",
+                            Text(stringResource(R.string.t_quality_of_service_32ec6162), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_prioritize_traffic_for_b_1c51cbdc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggle(it) })
+                        if (state.config.supported) {
+                            Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggle(it) })
+                        } else {
+                            Text(stringResource(R.string.t_not_supported_on_this_fi_88a14386), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }

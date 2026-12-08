@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import javax.inject.Inject
 
 data class MobileNetworkState(
@@ -40,10 +41,11 @@ class MobileNetworkViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, message = null)
             try {
-                val wwanDeferred = async { agentClient.getJSON("/api/modem/data") }
-                val signalDeferred = async { agentClient.getJSON("/api/network/signal") }
-                val wwanData = wwanDeferred.await()
-                val signalData = signalDeferred.await()
+                val (wwanData, signalData) = supervisorScope {
+                    val wwan = async { runCatching { agentClient.getJSON("/api/modem/data") }.getOrDefault(emptyMap()) }
+                    val signal = async { runCatching { agentClient.getJSON("/api/network/signal") }.getOrDefault(emptyMap()) }
+                    wwan.await() to signal.await()
+                }
                 val wwan = MobileNetworkParser.parseWWAN(wwanData)
                 val netSelectMode = MobileNetworkParser.parseNetInfo(signalData)
                 _state.value = _state.value.copy(
@@ -135,7 +137,7 @@ class MobileNetworkViewModel @Inject constructor(
                 repeat(30) {
                     delay(2000)
                     try {
-                        val data = agentClient.getJSON("/api/modem/scan")
+                        val data = agentClient.getJSON("/api/modem/scan/status")
                         val status = MobileNetworkParser.parseScanStatus(data)
                         if (status == "complete" || status == "done") {
                             val operators = MobileNetworkParser.parseScanResults(data)
@@ -171,7 +173,7 @@ class MobileNetworkViewModel @Inject constructor(
                 repeat(15) {
                     delay(2000)
                     try {
-                        val data = agentClient.getJSON("/api/modem/register")
+                        val data = agentClient.getJSON("/api/modem/register/result")
                         val result = MobileNetworkParser.parseRegisterResult(data)
                         if (result.isNotEmpty()) {
                             _state.value = _state.value.copy(

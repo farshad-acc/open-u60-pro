@@ -10,18 +10,22 @@ pub fn device_thermal(_state: &AppState) -> (u16, Value) {
     match read_thermal_zones(std::path::Path::new("/sys/class/thermal")) {
         Ok(sensors) => {
             // Keep the legacy field for older clients, now using the hottest CPU zone.
-            let cpu = sensors.iter()
+            let cpu = sensors
+                .iter()
                 .filter(|s| s["name"].as_str().is_some_and(|n| n.starts_with("cpuss-")))
                 .filter_map(|s| s["temperature_c"].as_f64())
                 .reduce(f64::max);
             // A single device reading should represent the hottest valid physical zone,
             // rather than implying that one CPU sensor describes the whole router.
             let device = hottest_temperature(&sensors);
-            (200, json!({"ok": true, "data": {
-                "device_temp": device,
-                "cpuss_temp": cpu,
-                "sensors": sensors,
-            }}))
+            (
+                200,
+                json!({"ok": true, "data": {
+                    "device_temp": device,
+                    "cpuss_temp": cpu,
+                    "sensors": sensors,
+                }}),
+            )
         }
         Err(e) => (503, json!({"ok": false, "error": e.to_string()})),
     }
@@ -35,26 +39,40 @@ fn hottest_temperature(sensors: &[Value]) -> Option<f64> {
 }
 
 fn read_thermal_zones(base: &std::path::Path) -> std::io::Result<Vec<Value>> {
-    let mut zones: Vec<_> = fs::read_dir(base)?.filter_map(Result::ok)
+    let mut zones: Vec<_> = fs::read_dir(base)?
+        .filter_map(Result::ok)
         .filter(|e| e.file_name().to_string_lossy().starts_with("thermal_zone"))
         .collect();
-    zones.sort_by_key(|e| e.file_name().to_string_lossy()
-        .trim_start_matches("thermal_zone").parse::<u32>().unwrap_or(u32::MAX));
-    Ok(zones.into_iter().filter_map(|zone| {
-        let name = fs::read_to_string(zone.path().join("type")).ok()?;
-        let name = name.trim();
-        // zeroc is a reference zone, not a physical temperature sensor.
-        if name.is_empty() || name == "zeroc" { return None; }
-        let raw = fs::read_to_string(zone.path().join("temp")).ok()
-            .and_then(|v| v.trim().parse::<i64>().ok());
-        // Observed disconnected sensors return -273000 or -40960 millidegrees.
-        let temperature = raw.filter(|v| (-40000..=150000).contains(v))
-            .map(|v| v as f64 / 1000.0);
-        Some(json!({"id": zone.file_name().to_string_lossy(), "name": name,
-            "temperature_c": temperature}))
-    }).collect())
+    zones.sort_by_key(|e| {
+        e.file_name()
+            .to_string_lossy()
+            .trim_start_matches("thermal_zone")
+            .parse::<u32>()
+            .unwrap_or(u32::MAX)
+    });
+    Ok(zones
+        .into_iter()
+        .filter_map(|zone| {
+            let name = fs::read_to_string(zone.path().join("type")).ok()?;
+            let name = name.trim();
+            // zeroc is a reference zone, not a physical temperature sensor.
+            if name.is_empty() || name == "zeroc" {
+                return None;
+            }
+            let raw = fs::read_to_string(zone.path().join("temp"))
+                .ok()
+                .and_then(|v| v.trim().parse::<i64>().ok());
+            // Observed disconnected sensors return -273000 or -40960 millidegrees.
+            let temperature = raw
+                .filter(|v| (-40000..=150000).contains(v))
+                .map(|v| v as f64 / 1000.0);
+            Some(
+                json!({"id": zone.file_name().to_string_lossy(), "name": name,
+            "temperature_c": temperature}),
+            )
+        })
+        .collect())
 }
-
 
 pub fn device_charger(state: &AppState) -> (u16, Value) {
     match state.cache.charger_list(cache::CHARGER_TTL) {
@@ -246,7 +264,9 @@ pub fn charge_control_set(state: &AppState, body: &[u8]) -> (u16, Value) {
         || parsed.get("hysteresis").is_some()
     {
         let (cur_enabled, cur_limit, cur_hysteresis, _) = state.charge_limit.get();
-        let enabled = parsed["charge_limit_enabled"].as_bool().unwrap_or(cur_enabled);
+        let enabled = parsed["charge_limit_enabled"]
+            .as_bool()
+            .unwrap_or(cur_enabled);
         let limit = parsed["charge_limit"]
             .as_u64()
             .map(|v| v as u8)
@@ -316,7 +336,12 @@ pub fn device_fast_boot_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
     };
     let val = match parsed["fast_boot"].as_str() {
         Some(v @ ("0" | "1")) => v,
-        _ => return (400, json!({"ok": false, "error": "fast_boot must be \"0\" or \"1\""})),
+        _ => {
+            return (
+                400,
+                json!({"ok": false, "error": "fast_boot must be \"0\" or \"1\""}),
+            )
+        }
     };
     let params = format!(r#"{{"deviceInfoList":{{"quicken_power_on":"{val}"}}}}"#);
     match ubus::call("zwrt_mc.device.manager", "set_device_info", Some(&params)) {
@@ -329,6 +354,9 @@ pub fn device_auto_sleep_get(_state: &AppState) -> (u16, Value) {
     let timeout = ubus::uci_get("zwrt_sleep.ztmp_time.SysIdTime").unwrap_or_default();
     let switch = ubus::uci_get("zwrt_sleep.ztmp_switch.sleepSwitch").unwrap_or_default();
     let status = ubus::uci_get("zwrt_sleep.ztmp_status.sleepStatus").unwrap_or_default();
+    let (saved_enabled, saved_timeout) = crate::sleep_hold::saved()
+        .map(|(enabled, timeout)| (Value::Bool(enabled), Value::String(timeout)))
+        .unwrap_or((Value::Null, Value::Null));
     (
         200,
         json!({
@@ -337,6 +365,9 @@ pub fn device_auto_sleep_get(_state: &AppState) -> (u16, Value) {
                 "enabled": switch == "1",
                 "timeout": timeout,
                 "status": status,
+                "held": crate::sleep_hold::held(),
+                "saved_enabled": saved_enabled,
+                "saved_timeout": saved_timeout,
             }
         }),
     )
@@ -348,11 +379,35 @@ pub fn device_auto_sleep_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
         Err(_) => return (400, json!({"ok": false, "error": "invalid JSON"})),
     };
 
+    if crate::sleep_hold::held() {
+        if let Some(timeout) = parsed["timeout"].as_str() {
+            let valid = timeout == "-1"
+                || timeout
+                    .parse::<u32>()
+                    .map(|minutes| (1..=1440).contains(&minutes))
+                    .unwrap_or(false);
+            if !valid {
+                return (
+                    400,
+                    json!({"ok": false, "error": "timeout must be -1 or 1–1440 (minutes)"}),
+                );
+            }
+        }
+        crate::sleep_hold::remember(parsed["enabled"].as_bool(), parsed["timeout"].as_str());
+        return device_auto_sleep_get(_state);
+    }
+
     if let Some(enabled) = parsed["enabled"].as_bool() {
         let params = format!(r#"{{"switch":{}}}"#, enabled);
-        if let Err(e) = ubus::call("zwrt_zte_sleep_faw.wakelock", "enableAutoSleep", Some(&params))
-        {
-            return (503, json!({"ok": false, "error": format!("enableAutoSleep: {e}")}));
+        if let Err(e) = ubus::call(
+            "zwrt_zte_sleep_faw.wakelock",
+            "enableAutoSleep",
+            Some(&params),
+        ) {
+            return (
+                503,
+                json!({"ok": false, "error": format!("enableAutoSleep: {e}")}),
+            );
         }
         // Persist to UCI so it survives reboots
         let val = if enabled { "1" } else { "0" };
@@ -372,8 +427,15 @@ pub fn device_auto_sleep_set(_state: &AppState, body: &[u8]) -> (u16, Value) {
             );
         }
         let params = format!(r#"{{"ufiSleepTime":"{timeout}"}}"#);
-        if let Err(e) = ubus::call("zwrt_zte_sleep_faw.wakelock", "set_ufi_sleep", Some(&params)) {
-            return (503, json!({"ok": false, "error": format!("set_ufi_sleep: {e}")}));
+        if let Err(e) = ubus::call(
+            "zwrt_zte_sleep_faw.wakelock",
+            "set_ufi_sleep",
+            Some(&params),
+        ) {
+            return (
+                503,
+                json!({"ok": false, "error": format!("set_ufi_sleep: {e}")}),
+            );
         }
     }
 
@@ -458,8 +520,13 @@ mod thermal_tests {
     fn reads_fresh_values_and_marks_disconnected_sensors_unavailable() {
         let base = std::env::temp_dir().join(format!("u60-thermal-{}", std::process::id()));
         fs::create_dir_all(&base).unwrap();
-        for (id, name, temp) in [(16, "cpuss-0", "36800"), (3, "mmw1", "-273000"),
-            (33, "sys-therm-5", "-40960"), (27, "zeroc", "0"), (39, "battery", "27000")] {
+        for (id, name, temp) in [
+            (16, "cpuss-0", "36800"),
+            (3, "mmw1", "-273000"),
+            (33, "sys-therm-5", "-40960"),
+            (27, "zeroc", "0"),
+            (39, "battery", "27000"),
+        ] {
             let zone = base.join(format!("thermal_zone{id}"));
             fs::create_dir_all(&zone).unwrap();
             fs::write(zone.join("type"), name).unwrap();

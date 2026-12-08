@@ -60,9 +60,12 @@ class DeviceControlViewModel @Inject constructor(
 
                 // Power save
                 try {
-                    val psData = agentClient.getJSON("/api/device/power-save")
+                    val psData = agentClient.postJSON(
+                        "/api/device/power-save",
+                        mapOf("deviceInfoList" to listOf("power_saver_mode")),
+                    )
                     _state.value = _state.value.copy(
-                        powerSave = DeviceParser.asBool(psData["power_saver_mode"]),
+                        powerSave = DeviceParser.asBool(psData["power_saver_mode"] ?: nestedValue(psData, "power_saver_mode")),
                         powerSaveLoaded = true,
                     )
                 } catch (_: Exception) {}
@@ -192,6 +195,14 @@ class DeviceControlViewModel @Inject constructor(
                 setError(e.message)
             }
         }
+    }
+
+    private fun nestedValue(data: Map<String, Any?>, key: String): Any? {
+        for (value in data.values) {
+            val child = value as? Map<*, *> ?: continue
+            if (child.containsKey(key)) return child[key]
+        }
+        return null
     }
 
     fun showRebootConfirm() { _state.value = _state.value.copy(showRebootConfirm = true) }

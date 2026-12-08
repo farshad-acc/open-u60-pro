@@ -1,5 +1,7 @@
 package com.openu60.feature.sms.forward
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,7 +47,7 @@ fun SMSForwardConfigScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("SMS Forwarding") },
+                title = { Text(stringResource(R.string.t_sms_forwarding_699ed09c)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -93,7 +95,7 @@ fun SMSForwardConfigScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Global Settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.t_global_settings_faa573a1), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Row(
@@ -101,7 +103,7 @@ fun SMSForwardConfigScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Enabled")
+                                Text(stringResource(R.string.t_enabled_df174a3f))
                                 Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggleEnabled(it) })
                             }
 
@@ -111,7 +113,7 @@ fun SMSForwardConfigScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Mark Read After Forward")
+                                Text(stringResource(R.string.t_mark_read_after_forward_71b7cc57))
                                 Switch(checked = markRead, onCheckedChange = { markRead = it })
                             }
 
@@ -120,7 +122,7 @@ fun SMSForwardConfigScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Delete After Forward")
+                                Text(stringResource(R.string.t_delete_after_forward_2bcee213))
                                 Switch(checked = deleteAfter, onCheckedChange = { deleteAfter = it })
                             }
 
@@ -131,7 +133,7 @@ fun SMSForwardConfigScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !state.isLoading,
-                            ) { Text("Save Settings") }
+                            ) { Text(stringResource(R.string.t_save_settings_0022a3e1)) }
                         }
                     }
                 }
@@ -149,7 +151,7 @@ fun SMSForwardConfigScreen(
                             fontWeight = FontWeight.Bold,
                         )
                         OutlinedButton(onClick = onNavigateToLog) {
-                            Text("View Log")
+                            Text(stringResource(R.string.t_view_log_a4409cbd))
                         }
                     }
                 }
@@ -161,7 +163,7 @@ fun SMSForwardConfigScreen(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("No forwarding rules", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.t_no_forwarding_rules_50a43a28), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -183,7 +185,7 @@ fun SMSForwardConfigScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Add Rule")
+                        Text(stringResource(R.string.t_add_rule_05c4128d))
                     }
                 }
             }

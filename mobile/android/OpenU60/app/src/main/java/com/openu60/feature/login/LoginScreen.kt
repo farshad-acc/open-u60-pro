@@ -1,5 +1,7 @@
 package com.openu60.feature.login
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,6 +13,8 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,6 +34,7 @@ fun LoginScreen(
     val authState by viewModel.authState.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     val password by viewModel.password.collectAsState()
+    val rememberPassword by viewModel.rememberPassword.collectAsState()
     val gateway by viewModel.gateway.collectAsState()
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -42,7 +47,7 @@ fun LoginScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Login") },
+                title = { Text(stringResource(R.string.t_login_4e5a2893)) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -66,21 +71,20 @@ fun LoginScreen(
                 tint = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                "ZTE U60 Pro",
+            Text(stringResource(R.string.t_zte_u60_pro_a914285a),
                 style = MaterialTheme.typography.headlineMedium,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Connect to your router",
+            Text(stringResource(R.string.t_connect_to_your_router_fc83e802),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(32.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             OutlinedTextField(
                 value = gateway,
                 onValueChange = viewModel::updateGateway,
-                label = { Text("Gateway IP") },
+                label = { Text(stringResource(R.string.t_gateway_ip_48358f19)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
@@ -88,11 +92,12 @@ fun LoginScreen(
                     imeAction = ImeAction.Next,
                 ),
             )
+            }
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedTextField(
                 value = password,
                 onValueChange = viewModel::updatePassword,
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.t_password_8be3c943)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -112,6 +117,10 @@ fun LoginScreen(
                     onDone = { viewModel.login() },
                 ),
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = rememberPassword, onCheckedChange = viewModel::setRememberPassword)
+                Text(stringResource(R.string.remember_password))
+            }
             if (errorMessage != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -134,7 +143,7 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text("Login")
+                Text(stringResource(R.string.t_login_4e5a2893))
             }
         }
     }

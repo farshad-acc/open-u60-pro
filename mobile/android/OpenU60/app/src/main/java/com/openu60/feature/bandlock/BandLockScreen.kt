@@ -1,5 +1,7 @@
 package com.openu60.feature.bandlock
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,7 +26,7 @@ fun BandLockScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Band Lock") },
+                title = { Text(stringResource(R.string.t_band_lock_e2f53fd8)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -72,8 +74,7 @@ fun BandLockScreen(
             // NR Bands section
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "NR (5G) Bands",
+                    Text(stringResource(R.string.t_nr_5g_bands_623dce2f),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -97,7 +98,7 @@ fun BandLockScreen(
                         enabled = state.selectedNRBands.isNotEmpty() && !state.isLoading,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Lock NR Bands")
+                        Text(stringResource(R.string.t_lock_nr_bands_8f6cf4fa))
                     }
                 }
             }
@@ -105,8 +106,7 @@ fun BandLockScreen(
             // LTE Bands section
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "LTE Bands",
+                    Text(stringResource(R.string.t_lte_bands_5ec85701),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -130,7 +130,7 @@ fun BandLockScreen(
                         enabled = state.selectedLTEBands.isNotEmpty() && !state.isLoading,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Lock LTE Bands")
+                        Text(stringResource(R.string.t_lock_lte_bands_38164a40))
                     }
                 }
             }
@@ -144,7 +144,7 @@ fun BandLockScreen(
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
             ) {
-                Text("Unlock All Bands")
+                Text(stringResource(R.string.t_unlock_all_bands_6f04ea77))
             }
 
             if (state.isLoading) {

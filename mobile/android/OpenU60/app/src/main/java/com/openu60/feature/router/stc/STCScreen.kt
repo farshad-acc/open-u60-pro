@@ -1,5 +1,7 @@
 package com.openu60.feature.router.stc
 
+import com.openu60.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,7 +29,7 @@ fun STCScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Smart Tower Connect") },
+                title = { Text(stringResource(R.string.t_smart_tower_connect_00109650)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -64,20 +66,23 @@ fun STCScreen(
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                if (!state.config.supported) {
+                    Text(stringResource(R.string.t_not_supported_on_this_fi_88a14386))
+                }
+                if (state.config.supported) Card(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("STC Enabled", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_stc_enabled_6759b4f4), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Switch(checked = state.config.enabled, onCheckedChange = { viewModel.toggle(it) })
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                if (state.config.supported) Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Configuration", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.t_configuration_75416485), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Spacer(modifier = Modifier.height(8.dp))
                         InfoRow("LTE Collect Timer", state.config.lteCollectTimer.ifBlank { "--" })
                         InfoRow("NRSA Collect Timer", state.config.nrsaCollectTimer.ifBlank { "--" })
